@@ -10,9 +10,10 @@ Works with Node.js, Bun and Deno. Supports any [Standard Schema](https://standar
 npm install @argix/describe @argix/parse @argix/terminal @argix/runner
 ```
 
-Save this as `forge.ts`:
+Save this as `forge.ts`. The simulated build runs for three seconds. Press Ctrl+C to cancel.
 
 ```ts
+import { setTimeout as delay } from "node:timers/promises";
 import { command, flag, meta, version } from "@argix/describe";
 import { run } from "@argix/runner";
 import { terminal } from "@argix/terminal/bun";
@@ -22,7 +23,7 @@ const cli = command({
   ...version("1.0.0"),
 
   build: command({
-    watch: flag({ alias: "w" }),
+    release: flag({ alias: "r" }),
   }),
   clean: command({}),
 });
@@ -30,10 +31,14 @@ const cli = command({
 await run({
   cli,
   terminal: terminal(),
-  execute(data, { terminal }) {
+  async execute(data, { terminal, signal }) {
     switch (data.command) {
       case "build":
-        terminal.line(data.watch ? "Watching…" : "Building…");
+        await terminal.task(
+          data.release ? "Building for release" : "Building for development",
+          () => delay(3000, undefined, { signal }),
+          { success: "Build complete" },
+        );
         break;
       case "clean":
         terminal.line("Cleaning…");
@@ -44,7 +49,7 @@ await run({
 ```
 
 ```sh
-bun forge.ts build --watch
+bun forge.ts build --release
 bun forge.ts clean
 bun forge.ts --help
 bun forge.ts --version
