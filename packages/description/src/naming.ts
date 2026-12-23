@@ -1,14 +1,13 @@
 const isUpper = (c: string): boolean => c !== c.toLowerCase();
 const isLowerLetter = (c: string): boolean => c !== c.toUpperCase();
 
-/** camelCase / PascalCase to kebab-case; mirrors the `Kebab` type. */
 export function kebab(input: string): string {
   let out = "";
   for (let i = 0; i < input.length; i++) {
-    const c = input[i]!;
+    const c = input.charAt(i);
     if (isUpper(c) && i > 0) {
-      const prev = input[i - 1]!;
-      const next = input[i + 1];
+      const prev = input.charAt(i - 1);
+      const next = i + 1 < input.length ? input.charAt(i + 1) : undefined;
       const afterWord = !isUpper(prev) && prev !== "-" && prev !== "_";
       const endsAcronym =
         isUpper(prev) && next !== undefined && isLowerLetter(next);

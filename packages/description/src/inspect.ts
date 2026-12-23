@@ -75,14 +75,12 @@ export interface LazyInfo extends Presentation {
 
 export interface CommandInfo extends Presentation {
   readonly kind: "command";
-  /** Property key in the parent; undefined for the root. */
   readonly key: string | undefined;
   readonly name: string | undefined;
   readonly version: string | undefined;
   readonly aliases: readonly string[];
   readonly defaultCommand: string | undefined;
   readonly examples: readonly string[];
-  /** Effective policies after inheritance from ancestors. */
   readonly parser: ParserPolicy;
   readonly arguments: readonly ArgumentInfo[];
   readonly options: readonly OptionLikeInfo[];
@@ -98,11 +96,6 @@ const defaultPolicy: ParserPolicy = {
 
 const cache = new WeakMap<object, CommandInfo>();
 
-/**
- * Stable, read-only description of the declared CLI. Metadata is never inferred
- * from schemas; third-party symbol-keyed metadata surfaces under `extensions`.
- * Lazy subcommands are listed without being loaded.
- */
 export function inspect(cli: AnyCommand): CommandInfo {
   const descriptor = (cli as unknown as Record<symbol, unknown>)[commandTag] as
     | CommandDescriptor
@@ -116,17 +109,24 @@ export function inspect(cli: AnyCommand): CommandInfo {
   return info;
 }
 
-function present(config: Readonly<Record<string, any>>): Presentation {
+function present(config: object): Presentation {
+  const values = config as Record<string, unknown>;
   return {
-    description: config.description,
-    hidden: config.hidden === true,
-    group: config.group,
+    description: values.description as string | undefined,
+    hidden: values.hidden === true,
+    group: values.group as string | undefined,
     deprecated:
-      config.deprecated === undefined
+      values.deprecated === undefined
         ? undefined
-        : Object.freeze({ ...config.deprecated }),
+        : Object.freeze({ ...(values.deprecated as object) }),
     extensions: extensionsOf(config),
   };
+}
+
+function schemaOf(member: MemberDescriptor): StandardSchemaV1 {
+  if (member.schema === undefined)
+    throw new TypeError(`inspect() expected a schema for ${member.kind}`);
+  return member.schema;
 }
 
 function member(
@@ -141,9 +141,9 @@ function member(
       return Object.freeze({
         kind: "argument",
         ...base,
-        metavar: c.metavar,
+        metavar: c.metavar ?? name.toUpperCase(),
         multiple: c.multiple === true,
-        schema: m.schema!,
+        schema: schemaOf(m),
       });
     case "rest":
       return Object.freeze({ kind: "rest", ...base, metavar: c.metavar });
@@ -152,10 +152,10 @@ function member(
         kind: "option",
         ...base,
         aliases: Object.freeze([...toList(c.alias)]),
-        metavar: c.metavar,
+        metavar: c.metavar ?? name.toUpperCase(),
         multiple: c.multiple === true,
         env: c.env,
-        schema: m.schema!,
+        schema: schemaOf(m),
       });
     case "flag":
       return Object.freeze({
@@ -218,7 +218,10 @@ function describe(
     rest,
     commands: Object.freeze(commands),
     ...present({ ...meta, ...descriptor.extensions }),
-    extensions: descriptor.extensions,
+    extensions: Object.freeze({
+      ...extensionsOf(meta),
+      ...descriptor.extensions,
+    }),
   });
 }
 
