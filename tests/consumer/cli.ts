@@ -5,7 +5,7 @@ import {
   inspect,
   meta,
   parser,
-} from "@argix/description";
+} from "@argix/describe";
 
 export const cli = command({
   ...meta({ name: "consumer" }),

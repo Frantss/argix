@@ -1,13 +1,13 @@
 {
-  "name": "@argix/description",
+  "name": "@argix/describe",
   "version": "0.1.0",
   "private": false,
   "repository": {
     "type": "git",
     "url": "https://github.com/Frantss/argix.git",
-    "directory": "packages/description"
+    "directory": "packages/describe"
   },
-  "homepage": "https://github.com/Frantss/argix/tree/main/packages/description",
+  "homepage": "https://github.com/Frantss/argix/tree/main/packages/describe",
   "bugs": {
     "url": "https://github.com/Frantss/argix/issues"
   },

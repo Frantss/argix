@@ -1,13 +1,13 @@
 # Argix
 
-Argix is a TypeScript ESM CLI toolkit. The workspace currently contains `@argix/description`, which declares and inspects CLI structure. The parser consumes declarations; applications own command execution and effects. See the [project plan](PLAN.md) for scope and sequencing.
+Argix is a TypeScript ESM CLI toolkit. The workspace currently contains `@argix/describe`, which declares and inspects CLI structure. The parser consumes declarations; applications own command execution and effects. See the [project plan](PLAN.md) for scope and sequencing.
 
 ## Example
 
-After building the workspace, `@argix/description` is available from the workspace. It is not published yet.
+After building the workspace, `@argix/describe` is available from the workspace. It is not published yet.
 
 ```ts
-import { command, flag, inspect, meta } from "@argix/description";
+import { command, flag, inspect, meta } from "@argix/describe";
 
 const cli = command({
   ...meta({ name: "aegeus" }),
