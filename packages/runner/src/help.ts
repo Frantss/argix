@@ -32,26 +32,69 @@ interface Entry {
 const sections = ["Commands", "Arguments", "Options", "Global options"];
 
 function lines(values: readonly Text[]): Text {
-  return text(...values.flatMap((v, i) => (i === 0 ? [v] : ["\n", v])));
+  const len = values.length;
+  if (len === 0) return "";
+  if (len === 1) return values[0] as Text;
+  const out: Text[] = new Array(len * 2 - 1);
+  out[0] = values[0] as Text;
+  let idx = 1;
+  for (let i = 1; i < len; i++) {
+    out[idx++] = "\n";
+    out[idx++] = values[i] as Text;
+  }
+  return text(...out);
 }
 
 function joined(values: readonly Text[], separator: string): Text {
-  return text(...values.flatMap((v, i) => (i === 0 ? [v] : [separator, v])));
+  const len = values.length;
+  if (len === 0) return "";
+  if (len === 1) return values[0] as Text;
+  const out: Text[] = new Array(len * 2 - 1);
+  out[0] = values[0] as Text;
+  let idx = 1;
+  for (let i = 1; i < len; i++) {
+    out[idx++] = separator;
+    out[idx++] = values[i] as Text;
+  }
+  return text(...out);
+}
+
+function isSingleCodePoint(name: string): boolean {
+  const len = name.length;
+  if (len === 1) return true;
+  if (len === 2) {
+    const c0 = name.charCodeAt(0);
+    const c1 = name.charCodeAt(1);
+    return c0 >= 0xd800 && c0 <= 0xdbff && c1 >= 0xdc00 && c1 <= 0xdfff;
+  }
+  return false;
 }
 
 function spell(name: string): string {
-  return [...name].length === 1 ? `-${name}` : `--${name}`;
+  return isSingleCodePoint(name) ? `-${name}` : `--${name}`;
 }
 
 function spellingsOf(option: OptionLikeInfo): string[] {
-  const spellings = [option.name, ...option.aliases].map(spell);
-  if (option.kind === "flag" && option.negatable)
-    spellings.push(`--no-${option.name}`);
-  return spellings;
+  const aliases = option.aliases;
+  const out: string[] = [spell(option.name)];
+  for (let i = 0; i < aliases.length; i++) {
+    out.push(spell(aliases[i] as string));
+  }
+  if (option.kind === "flag" && option.negatable) {
+    out.push(`--no-${option.name}`);
+  }
+  return out;
 }
 
 function isShort(spelling: string): boolean {
-  return [...spelling].length === 2 && spelling[1] !== "-";
+  const len = spelling.length;
+  if (len === 2) return spelling.charCodeAt(1) !== 45;
+  if (len === 3) {
+    const c1 = spelling.charCodeAt(1);
+    const c2 = spelling.charCodeAt(2);
+    return c1 >= 0xd800 && c1 <= 0xdbff && c2 >= 0xdc00 && c2 <= 0xdfff;
+  }
+  return false;
 }
 
 function spellingLabel(
@@ -59,42 +102,57 @@ function spellingLabel(
   suffix: string,
   pad: boolean,
 ): string {
-  const ordered = [
-    ...spellings.filter(isShort),
-    ...spellings.filter((s) => !isShort(s)),
-  ];
+  const shorts: string[] = [];
+  const longs: string[] = [];
+  for (let i = 0; i < spellings.length; i++) {
+    const s = spellings[i] as string;
+    if (isShort(s)) shorts.push(s);
+    else longs.push(s);
+  }
+  const ordered =
+    shorts.length === 0
+      ? longs
+      : longs.length === 0
+        ? shorts
+        : [...shorts, ...longs];
   const label = `${ordered.join(", ")}${suffix}`;
-  return pad && !isShort(ordered[0] ?? "") ? `    ${label}` : label;
+  return pad && shorts.length === 0 ? `    ${label}` : label;
 }
 
-function optionLabel(option: OptionLikeInfo, pad: boolean): string {
-  let spellings = spellingsOf(option);
-  if (option.kind === "flag" && option.negatable) {
+function optionLabel(
+  option: OptionLikeInfo,
+  rawSpellings: readonly string[],
+  pad: boolean,
+): string {
+  let spellings = rawSpellings;
+  if (
+    option.kind === "flag" &&
+    option.negatable &&
+    !isSingleCodePoint(option.name)
+  ) {
     const negation = `--no-${option.name}`;
-    const positive = spell(option.name);
-    const merged =
-      [...option.name].length > 1 ? `--[no-]${option.name}` : undefined;
-    spellings = spellings.flatMap((s) => {
-      if (merged === undefined) return [s];
-      if (s === negation) return [];
-      return s === positive ? [merged] : [s];
-    });
+    const positive = `--${option.name}`;
+    const merged = `--[no-]${option.name}`;
+    const next: string[] = [];
+    for (let i = 0; i < rawSpellings.length; i++) {
+      const s = rawSpellings[i] as string;
+      if (s === negation) continue;
+      next.push(s === positive ? merged : s);
+    }
+    spellings = next;
   }
   const suffix = option.kind === "option" ? ` <${option.metavar}>` : "";
   return spellingLabel(spellings, suffix, pad);
 }
 
 function deprecation(deprecated: Deprecated): string {
-  const details = [
-    deprecated.since === undefined ? undefined : `since ${deprecated.since}`,
-    deprecated.removal === undefined
-      ? undefined
-      : `removal ${deprecated.removal}`,
-    deprecated.message,
-    deprecated.replacement === undefined
-      ? undefined
-      : `use ${deprecated.replacement}`,
-  ].filter((d): d is string => d !== undefined);
+  const details: string[] = [];
+  if (deprecated.since !== undefined) details.push(`since ${deprecated.since}`);
+  if (deprecated.removal !== undefined)
+    details.push(`removal ${deprecated.removal}`);
+  if (deprecated.message !== undefined) details.push(deprecated.message);
+  if (deprecated.replacement !== undefined)
+    details.push(`use ${deprecated.replacement}`);
   return details.length === 0
     ? "deprecated"
     : `deprecated: ${details.join("; ")}`;
@@ -110,11 +168,14 @@ function describeRow(
   notes: readonly Note[],
   theme: Theme,
 ): Text {
+  if (notes.length === 0) {
+    return description !== undefined && description !== "" ? description : "";
+  }
   const parts: Text[] = [];
-  if (description !== undefined && description !== "")
-    parts.push(text(description));
-  for (const note of notes) {
-    const value = text(`[${note.value}]`);
+  if (description !== undefined && description !== "") parts.push(description);
+  for (let i = 0; i < notes.length; i++) {
+    const note = notes[i] as Note;
+    const value = `[${note.value}]`;
     parts.push(
       note.tone === "warning" ? theme.warning(value) : theme.muted(value),
     );
@@ -146,7 +207,9 @@ function optionNotes(option: OptionLikeInfo): Note[] {
   }
   if (option.env !== undefined)
     notes.push({ value: `env: ${option.env}`, tone: "muted" });
-  return [...notes, ...commonNotes(option.deprecated)];
+  if (option.deprecated !== undefined)
+    notes.push({ value: deprecation(option.deprecated), tone: "warning" });
+  return notes;
 }
 
 function argumentNotes(argument: ArgumentInfo): Note[] {
@@ -159,7 +222,9 @@ function argumentNotes(argument: ArgumentInfo): Note[] {
       tone: "muted",
     });
   if (argument.multiple) notes.push({ value: "repeatable", tone: "muted" });
-  return [...notes, ...commonNotes(argument.deprecated)];
+  if (argument.deprecated !== undefined)
+    notes.push({ value: deprecation(argument.deprecated), tone: "warning" });
+  return notes;
 }
 
 function usageArgument(argument: ArgumentInfo): string {
@@ -177,13 +242,45 @@ function matches(child: CommandInfo | LazyInfo, segment: string): boolean {
   return child.name === segment || child.aliases.includes(segment);
 }
 
-async function locate(
+function locateSyncOrAsync(
   cli: AnyCommand,
   path: readonly string[],
-): Promise<CommandInfo[]> {
+): CommandInfo[] | Promise<CommandInfo[]> {
   let current = inspect(cli);
-  const chain = [current];
-  for (const [index, segment] of path.entries()) {
+  const chain: CommandInfo[] = [current];
+  for (let index = 0; index < path.length; index++) {
+    const segment = path[index] as string;
+    const child = current.commands.find((c) => matches(c, segment));
+    if (child === undefined) {
+      const where = path.slice(0, index).join(" ");
+      const known = current.commands
+        .filter((c) => !c.hidden)
+        .map((c) => c.name);
+      throw new TypeError(
+        `unknown command "${segment}"${where === "" ? "" : ` in "${where}"`}${
+          known.length === 0 ? "" : `; available: ${known.join(", ")}`
+        }`,
+      );
+    }
+    if (child.kind === "lazy") {
+      return finishLocateAsync(child, chain, path, index + 1);
+    }
+    current = child;
+    chain.push(current);
+  }
+  return chain;
+}
+
+async function finishLocateAsync(
+  firstLazy: LazyInfo,
+  chain: CommandInfo[],
+  path: readonly string[],
+  startIndex: number,
+): Promise<CommandInfo[]> {
+  let current = await resolveCommand(firstLazy);
+  chain.push(current);
+  for (let index = startIndex; index < path.length; index++) {
+    const segment = path[index] as string;
     const child = current.commands.find((c) => matches(c, segment));
     if (child === undefined) {
       const where = path.slice(0, index).join(" ");
@@ -210,79 +307,140 @@ function isDefault(parent: CommandInfo, child: CommandInfo | LazyInfo) {
   );
 }
 
-export async function help(
-  cli: AnyCommand,
-  path: readonly string[] = [],
-  theme: Theme = defaultTheme,
-  columns = 80,
-): Promise<Text> {
-  const chain = await locate(cli, path);
+function renderHelp(
+  chain: CommandInfo[],
+  path: readonly string[],
+  theme: Theme,
+  columns: number,
+): Text {
   const root = chain[0] as CommandInfo;
   const info = chain[chain.length - 1] as CommandInfo;
-  const names = [
-    root.name ?? "cli",
-    ...chain.slice(1).map((c) => c.name ?? c.key ?? ""),
-  ];
-  const title = names.join(" ");
-
-  const inherited: OptionLikeInfo[] = [];
-  const taken = new Set(info.options.flatMap(spellingsOf));
-  for (const ancestor of chain.slice(0, -1).reverse()) {
-    const own = ancestor.options.filter(
-      (o) => !spellingsOf(o).some((s) => taken.has(s)),
-    );
-    inherited.push(...own);
-    for (const o of ancestor.options)
-      for (const s of spellingsOf(o)) taken.add(s);
+  let title = root.name ?? "cli";
+  for (let i = 1; i < chain.length; i++) {
+    const c = chain[i] as CommandInfo;
+    title += ` ${c.name ?? c.key ?? ""}`;
   }
 
-  const visibleOptions = [...info.options, ...inherited].filter(
-    (o) => !o.hidden,
-  );
-  const builtins: { spellings: string[]; description: string }[] = [
-    { spellings: ["-h", "--help"], description: "Show help" },
-  ];
-  if (root.version !== undefined)
-    builtins.push({
-      spellings: ["-V", "--version"],
-      description: "Show version",
-    });
-  const availableBuiltins = builtins
-    .map((b) => ({
-      ...b,
-      spellings: b.spellings.filter((s) => !taken.has(s)),
-    }))
-    .filter((b) => b.spellings.length > 0);
+  const spellingCache = new Map<OptionLikeInfo, string[]>();
+  const getSpellings = (o: OptionLikeInfo): string[] => {
+    let s = spellingCache.get(o);
+    if (s === undefined) {
+      s = spellingsOf(o);
+      spellingCache.set(o, s);
+    }
+    return s;
+  };
 
-  const pad =
-    visibleOptions.some((o) => spellingsOf(o).some(isShort)) ||
-    availableBuiltins.some((b) => b.spellings.some(isShort));
+  const taken = new Set<string>();
+  for (let i = 0; i < info.options.length; i++) {
+    const s = getSpellings(info.options[i] as OptionLikeInfo);
+    for (let j = 0; j < s.length; j++) taken.add(s[j] as string);
+  }
+  const inherited: OptionLikeInfo[] = [];
+  for (let c = chain.length - 2; c >= 0; c--) {
+    const ancestor = chain[c] as CommandInfo;
+    for (let i = 0; i < ancestor.options.length; i++) {
+      const o = ancestor.options[i] as OptionLikeInfo;
+      const s = getSpellings(o);
+      let conflict = false;
+      for (let j = 0; j < s.length; j++) {
+        if (taken.has(s[j] as string)) {
+          conflict = true;
+          break;
+        }
+      }
+      if (!conflict) inherited.push(o);
+    }
+    for (let i = 0; i < ancestor.options.length; i++) {
+      const s = getSpellings(ancestor.options[i] as OptionLikeInfo);
+      for (let j = 0; j < s.length; j++) taken.add(s[j] as string);
+    }
+  }
+
+  const availableBuiltins: { spellings: string[]; description: string }[] = [];
+  const helpSpellings: string[] = [];
+  if (!taken.has("-h")) helpSpellings.push("-h");
+  if (!taken.has("--help")) helpSpellings.push("--help");
+  if (helpSpellings.length > 0) {
+    availableBuiltins.push({
+      spellings: helpSpellings,
+      description: "Show help",
+    });
+  }
+  if (root.version !== undefined) {
+    const verSpellings: string[] = [];
+    if (!taken.has("-V")) verSpellings.push("-V");
+    if (!taken.has("--version")) verSpellings.push("--version");
+    if (verSpellings.length > 0) {
+      availableBuiltins.push({
+        spellings: verSpellings,
+        description: "Show version",
+      });
+    }
+  }
+
+  let pad = false;
+  for (let i = 0; i < info.options.length && !pad; i++) {
+    const o = info.options[i] as OptionLikeInfo;
+    if (o.hidden) continue;
+    const s = getSpellings(o);
+    for (let j = 0; j < s.length; j++) {
+      if (isShort(s[j] as string)) {
+        pad = true;
+        break;
+      }
+    }
+  }
+  for (let i = 0; i < inherited.length && !pad; i++) {
+    const o = inherited[i] as OptionLikeInfo;
+    if (o.hidden) continue;
+    const s = getSpellings(o);
+    for (let j = 0; j < s.length; j++) {
+      if (isShort(s[j] as string)) {
+        pad = true;
+        break;
+      }
+    }
+  }
+  for (let i = 0; i < availableBuiltins.length && !pad; i++) {
+    const s = (availableBuiltins[i] as { spellings: string[] }).spellings;
+    for (let j = 0; j < s.length; j++) {
+      if (isShort(s[j] as string)) {
+        pad = true;
+        break;
+      }
+    }
+  }
 
   const entries: Entry[] = [];
-  for (const child of info.commands) {
+  for (let i = 0; i < info.commands.length; i++) {
+    const child = info.commands[i] as CommandInfo | LazyInfo;
     if (child.hidden) continue;
-    const notes = [
-      ...(isDefault(info, child)
-        ? [{ value: "default", tone: "muted" } as const]
-        : []),
-      ...commonNotes(child.deprecated),
-    ];
+    const notes: Note[] = [];
+    if (isDefault(info, child)) notes.push({ value: "default", tone: "muted" });
+    if (child.deprecated !== undefined)
+      notes.push({ value: deprecation(child.deprecated), tone: "warning" });
+    const cmdName =
+      child.aliases.length === 0
+        ? (child.name ?? "")
+        : `${child.name}, ${child.aliases.join(", ")}`;
     entries.push({
       section: "Commands",
       group: child.group,
       row: [
-        theme.accent(text([child.name, ...child.aliases].join(", "))),
+        theme.accent(cmdName),
         describeRow(child.description, notes, theme),
       ],
     });
   }
-  for (const argument of info.arguments) {
+  for (let i = 0; i < info.arguments.length; i++) {
+    const argument = info.arguments[i] as ArgumentInfo;
     if (argument.hidden) continue;
     entries.push({
       section: "Arguments",
       group: argument.group,
       row: [
-        theme.accent(text(argument.metavar ?? argument.name.toUpperCase())),
+        theme.accent(argument.metavar ?? argument.name.toUpperCase()),
         describeRow(argument.description, argumentNotes(argument), theme),
       ],
     });
@@ -292,7 +450,7 @@ export async function help(
       section: "Arguments",
       group: info.rest.group,
       row: [
-        theme.accent(text(`${info.rest.metavar ?? info.rest.name}...`)),
+        theme.accent(`${info.rest.metavar ?? info.rest.name}...`),
         describeRow(
           info.rest.description,
           commonNotes(info.rest.deprecated),
@@ -301,32 +459,54 @@ export async function help(
       ],
     });
   }
-  const optionEntry = (o: OptionLikeInfo, section: string): Entry => ({
-    section,
-    group: o.group,
-    row: [
-      theme.accent(text(optionLabel(o, pad))),
-      describeRow(o.description, optionNotes(o), theme),
-    ],
-  });
-  for (const o of info.options)
-    if (!o.hidden) entries.push(optionEntry(o, "Options"));
-  for (const b of availableBuiltins)
+  for (let i = 0; i < info.options.length; i++) {
+    const o = info.options[i] as OptionLikeInfo;
+    if (o.hidden) continue;
+    entries.push({
+      section: "Options",
+      group: o.group,
+      row: [
+        theme.accent(optionLabel(o, getSpellings(o), pad)),
+        describeRow(o.description, optionNotes(o), theme),
+      ],
+    });
+  }
+  for (let i = 0; i < availableBuiltins.length; i++) {
+    const b = availableBuiltins[i] as {
+      spellings: string[];
+      description: string;
+    };
     entries.push({
       section: "Options",
       group: undefined,
+      row: [theme.accent(spellingLabel(b.spellings, "", pad)), b.description],
+    });
+  }
+  for (let i = 0; i < inherited.length; i++) {
+    const o = inherited[i] as OptionLikeInfo;
+    if (o.hidden) continue;
+    entries.push({
+      section: "Global options",
+      group: o.group,
       row: [
-        theme.accent(text(spellingLabel(b.spellings, "", pad))),
-        describeRow(b.description, [], theme),
+        theme.accent(optionLabel(o, getSpellings(o), pad)),
+        describeRow(o.description, optionNotes(o), theme),
       ],
     });
-  for (const o of inherited)
-    if (!o.hidden) entries.push(optionEntry(o, "Global options"));
+  }
 
-  const visibleCommands = info.commands.some((c) => !c.hidden);
+  let visibleCommands = false;
+  for (let i = 0; i < info.commands.length; i++) {
+    if (!(info.commands[i] as CommandInfo | LazyInfo).hidden) {
+      visibleCommands = true;
+      break;
+    }
+  }
   const usageParts = [title, "[options]"];
-  for (const argument of info.arguments)
+  for (let i = 0; i < info.arguments.length; i++) {
+    const argument = info.arguments[i] as ArgumentInfo;
     if (!argument.hidden) usageParts.push(usageArgument(argument));
+  }
   if (visibleCommands)
     usageParts.push(
       info.defaultCommand === undefined ? "<command>" : "[command]",
@@ -334,67 +514,86 @@ export async function help(
   if (info.rest !== undefined && !info.rest.hidden)
     usageParts.push(`[-- ${info.rest.metavar ?? info.rest.name}...]`);
 
-  const heading = (value: string) => bold(text(value));
   const blocks: Text[] = [];
   const available = Math.max(1, columns - 2);
   const fit = (value: Text, limit = columns) =>
     width(value) > limit ? wrap(value, limit) : value;
 
-  const titleParts: Text[] = [bold(text(title))];
-  if (path.length === 0 && info.version !== undefined)
-    titleParts.push(theme.muted(text(info.version)));
-  const head: Text[] = [joined(titleParts, " ")];
+  const head: Text[] = [
+    path.length === 0 && info.version !== undefined
+      ? joined([bold(title), theme.muted(info.version)], " ")
+      : bold(title),
+  ];
   if (info.description !== undefined && info.description !== "")
     head.push(fit(info.description));
   if (info.deprecated !== undefined)
     head.push(
       theme.warning(
-        text(
-          `Deprecated${deprecation(info.deprecated).slice("deprecated".length)}`,
-        ),
+        `Deprecated${deprecation(info.deprecated).slice("deprecated".length)}`,
       ),
     );
   blocks.push(lines(head));
 
   blocks.push(
-    lines([heading("Usage"), indent(fit(usageParts.join(" "), available), 2)]),
+    lines([bold("Usage"), indent(fit(usageParts.join(" "), available), 2)]),
   );
 
   const grouped = new Map<string, Entry[]>();
-  for (const name of sections) grouped.set(name, []);
-  for (const entry of entries) {
+  for (let i = 0; i < sections.length; i++)
+    grouped.set(sections[i] as string, []);
+  for (let i = 0; i < entries.length; i++) {
+    const entry = entries[i] as Entry;
     const key = entry.group ?? entry.section;
-    const list = grouped.get(key) ?? [];
+    let list = grouped.get(key);
+    if (list === undefined) {
+      list = [];
+      grouped.set(key, list);
+    }
     list.push(entry);
-    grouped.set(key, list);
   }
   for (const [name, list] of grouped) {
     if (list.length === 0) continue;
-    const rows = list.map(({ row }) => (width(row[1]) ? row : [row[0]]));
+    const rows: (readonly Text[])[] = new Array(list.length);
+    for (let i = 0; i < list.length; i++) {
+      const row = (list[i] as Entry).row;
+      rows[i] = width(row[1]) > 0 ? row : [row[0]];
+    }
     const aligned = table(rows);
     const body =
       width(aligned) <= available
         ? aligned
         : lines(
             rows.flatMap(([label, description]) => {
-              const parts = [fit(label, available)];
+              const parts: Text[] = [fit(label as Text, available)];
               if (description)
                 parts.push(indent(fit(description, available - 2)));
               return parts;
             }),
           );
-    blocks.push(lines([heading(name), indent(body)]));
+    blocks.push(lines([bold(name), indent(body)]));
   }
 
   if (info.examples.length > 0)
-    blocks.push(
-      lines([
-        heading("Examples"),
-        indent(lines(info.examples.map((e) => text(e))), 2),
-      ]),
-    );
+    blocks.push(lines([bold("Examples"), indent(lines(info.examples), 2)]));
 
   return joined(blocks, "\n\n");
+}
+
+export function help(
+  cli: AnyCommand,
+  path: readonly string[] = [],
+  theme: Theme = defaultTheme,
+  columns = 80,
+): Promise<Text> {
+  try {
+    const chain = locateSyncOrAsync(cli, path);
+    if (chain instanceof Promise) {
+      return chain.then((c) => renderHelp(c, path, theme, columns));
+    }
+    return Promise.resolve(renderHelp(chain, path, theme, columns));
+  } catch (err) {
+    return Promise.reject(err);
+  }
 }
 
 export function version(cli: AnyCommand): Text {
