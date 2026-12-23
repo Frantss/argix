@@ -382,7 +382,7 @@ function describe(
 }
 
 function builtin(
-  config: HelpConfig | VersionConfig | false,
+  config: HelpConfig | false,
   fallback: string,
 ): BuiltinInfo | undefined {
   if (config === false) return undefined;

@@ -540,7 +540,7 @@ export function lazy<
     ]);
   }
   const cfg = Object.freeze({
-    ...(config ?? {}),
+    ...config,
     ...(config?.alias === undefined
       ? {}
       : { alias: Object.freeze([...toList(config.alias)]) }),
