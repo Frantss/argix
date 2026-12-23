@@ -3,15 +3,14 @@ base=$PWD
 dir=$(mktemp -d "${TMPDIR:-/tmp}/argix-packed.XXXXXX")
 trap 'rm -rf "$dir"' EXIT
 for package in describe parse terminal runner; do
-  (cd "packages/$package" && bun pm pack --destination "$dir" --quiet)
+  (cd "packages/$package" && pnpm pack --pack-destination "$dir" >/dev/null)
 done
 cp tests/consumer/cli.ts "$dir/cli.mts"
 cp tests/consumer/app.mts "$dir/app.mts"
 cd "$dir"
 echo '{"name":"argix-consumer","private":true,"type":"module"}' > package.json
-bun add ./argix-*.tgz
+npm install --silent --no-audit --no-fund ./argix-*.tgz
 "$base/node_modules/.bin/tsc" --strict --module NodeNext --target ES2022 --lib ES2022,DOM --declaration cli.mts app.mts
-bun cli.mjs
 node cli.mjs
 deno run --no-config --node-modules-dir=manual cli.mjs
 
@@ -34,6 +33,5 @@ check_output() {
   test ! -s out
   grep -q 'Unexpected argument' err
 }
-check_output bun
 check_output node
 check_output deno run --no-config --node-modules-dir=manual

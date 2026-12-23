@@ -27,8 +27,6 @@
   },
   "scripts": {
     "build": "vp pack && tsc -p tsconfig.build.json",
-    "lint": "biome check src test",
-    "format": "biome format --write src test",
     "typecheck": "tsc --noEmit -p tsconfig.json"
   },
   "dependencies": {
