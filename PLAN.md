@@ -22,9 +22,11 @@ Argix is a Bun workspace for development (dependencies, linting, formatting and 
    - Share `@argix/describe` as a peer dependency. Verify that packed consumers can use `[validate]` and `schema(cli)` across Bun, Node.js and Deno.
    - Use conformance cases for tokenization, nested commands, defaults, validation, errors and the agreed edge cases.
 
-4. **Terminal — next**
-   - Build help and diagnostics as consumers of the description and parser results. Keep terminal I/O out of the description and parser packages.
-   - Add prompts as a separate capability after help and diagnostics; applications retain control of prompting and validation flow.
+4. **Terminal and runner**
+   - Keep `@argix/terminal` independent of the parser. Provide formatting, prompts, progress and explicit Bun, Node.js, Deno and memory adapters.
+   - Use the host terminal's font and background. One accent identifies the active choice, spacing separates help sections, and a connecting line marks explicit groups. Delay progress by 150 ms to keep short operations quiet. Collapse completed prompts to preserve the answers.
+   - Let `@argix/runner` render help and diagnostics, call the application's typed handler and set a graceful exit status. Keep results on stdout and feedback on stderr.
+   - Share request recognition through `parseRequest`. Treat requiredness and default annotations as presentation hints. Never run a schema to generate help.
 
 5. **Integration and release readiness**
    - Migrate the Aegeus argument definitions to Argix before the first release and compare behavior against the existing CLI and tests.
@@ -59,6 +61,4 @@ Evidence checked: OpenCLI specification page (version 0.1, marked proposal, `Com
 - Which external description format, if any, should be the canonical projection, and which formats need adapters?
 - Which mapped fields can be represented losslessly for the Aegeus fixture, and which require an adapter warning or omission?
 - What is the exact stable serialization boundary for third-party symbol-keyed metadata, callbacks and lazy loaders?
-- Which parser edge cases and error representation are required for the first conformance suite?
-- How should terminal output customization and prompt APIs be exposed without coupling the core packages to a runtime or UI?
 - What completion and interoperability targets merit follow-up support?

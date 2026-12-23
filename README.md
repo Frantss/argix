@@ -1,10 +1,10 @@
 # Argix
 
-Argix provides two TypeScript ESM libraries: `@argix/describe` declares a CLI and `@argix/parse` interprets its arguments. Applications own command execution and effects. See the [project plan](PLAN.md) for scope and sequencing.
+Argix is a TypeScript CLI toolkit with four ESM packages. `@argix/describe` declares a CLI, `@argix/parse` interprets argv, `@argix/terminal` handles presentation and prompts, and `@argix/runner` coordinates execution. Applications own command dispatch. See the [project plan](PLAN.md).
 
 ## Example
 
-Build the workspace before running these examples. Both packages are available locally and unpublished.
+Build the workspace before running these examples. All four packages are available locally and unpublished.
 
 ```ts
 import { command, flag, inspect, meta } from "@argix/describe";
@@ -81,6 +81,68 @@ After all value schemas succeed, the parser runs the selected commands' checks f
 ## Standard Schema
 
 `schema(cli, options?)` from `@argix/parse` adapts a description to [Standard Schema V1](https://standardschema.dev/). Its input is a string array. On success it returns the typed command data. Use `parse` or `safeParse` when you also need warnings or input sources.
+
+## Run a CLI
+
+```ts
+import { command, flag, meta } from "@argix/describe";
+import { run } from "@argix/runner";
+import { bold, text } from "@argix/terminal";
+import { terminal } from "@argix/terminal/bun";
+
+await run({
+  cli: command({
+    ...meta({ name: "greet", version: "1.0.0" }),
+    quiet: flag({ alias: "q", description: "Skip the greeting" }),
+  }),
+  terminal: terminal(),
+  execute(data, { terminal }) {
+    if (!data.quiet) terminal.line(text`Hello, ${bold("world")}!`);
+  },
+});
+```
+
+The runner uses all three other packages as peers. Choose `@argix/terminal/node`, `/bun`, `/deno` or `/memory` explicitly. The process adapters share Node-compatible streams. Deno 2 uses `Deno.args` and reads the environment only with full environment permission. Pass `terminal({ env })` to provide selected variables directly.
+
+Try [the interactive example](examples/greet.ts) after building:
+
+```sh
+bun examples/greet.ts --help
+bun examples/greet.ts --name Ana --json
+bun examples/greet.ts
+```
+
+`run({ cli, terminal, execute, argv?, env?, config?, signal? })` calls `execute` once after successful validation. The context includes `terminal`, `signal`, `sources` and `warnings`. The runner displays warnings automatically. Pass `signal` on to cancellable work. A supplied `argv` or `env` replaces the adapter default. The application loads configuration.
+
+`run` returns a numeric status and sets the adapter's exit code after cleanup. It never calls `process.exit()`. Return an exit code, an interaction result or nothing. Success and Escape map to 0, execution errors and unavailable prompts to 1, invalid usage to 2 and interruption to 130.
+
+`parseRequest` in `@argix/parse` recognizes `-h` and `--help`, plus `-V` and `--version` when the root declares a version. Declared switches take precedence. Its `kind` is `"help"`, `"version"` or `"data"`. Ordinary `parse` and `safeParse` leave those switches to the application. The runner also exports `help(cli, path?)`, `version(cli)` and `diagnostic(issue)` for custom presentation. Await `help` to resolve a lazy command path. Set `required` and `defaultDescription` on schema-backed declarations for help text only. Schemas control validation and defaults.
+
+## Terminal output and interaction
+
+`@argix/terminal` works independently. Compose styled text using `text(...)` or tagged templates, then call `term.write` or `term.line` for stdout. `render(value)` produces plain text and `render(value, { colors: true })` emits ANSI styles. Use `width`, `wrap`, `truncate`, `indent`, `table`, `list`, `box` and `divider` for formatting.
+
+`info`, `success`, `warn`, `error`, prompts and progress use stderr. The adapter accepts stream overrides, `colors`, `unicode`, `motion` and a partial `theme` of style functions (`accent`, `muted`, `success`, `warning`, `error`). Try `terminal({ theme: { accent: magenta }, motion: false })`. Redirected streams default to plain text. CI and dumb terminals disable interactive prompts and animation.
+
+```ts
+import { terminal } from "@argix/terminal/memory";
+
+const term = terminal({ keys: ["A", "n", "a", "\r", "y", "\r"] });
+const result = await term.group(async (group) => {
+  group.intro("Profile");
+  const name = await group.input("Name");
+  const save = await group.confirm("Save?");
+  group.outro(save ? "Saved" : "Skipped");
+  return { name, save };
+});
+
+if (result.success) term.line(result.data.name);
+```
+
+- Standalone `input`, `password`, `confirm`, `select` and `multiselect` resolve to `{ success: true, data }` or `{ success: false, reason }`. Reasons are `"cancelled"`, `"interrupted"` and `"unavailable"`. Inside `group`, prompts return values directly and cancellation stops the callback. Return the result to the runner to propagate its status.
+- Pass a Standard Schema as `schema` on any prompt. `validateOn` defaults to `"adaptive"`: submit first, then recheck edits after a failure. `"submit"` and `"change"` are also available. With `multiline: true`, Enter creates a line and Ctrl+D submits.
+- Choices use `options: [{ value, label, hint?, disabled?, selected? }]` or a provider `(query, signal) => Promise<...>`. Providers are searchable by default. Static choices support `searchable: true` or a predicate `(query, option) => boolean`. Arrow keys move, Space toggles a multiselect item, Enter submits and Escape cancels. `input` accepts string-valued suggestions and free text.
+- `await term.task(label, operation, { success, duration })` returns the operation's result. Quick tasks stay quiet unless a summary is requested. For manual progress use `term.spinner(label)` with `update`, `success`, `error` or `stop`, or `term.progress(label, { total })` with `update`, `finish` or `stop`. Finish each live interaction before starting another.
 
 ## Workspace development
 
