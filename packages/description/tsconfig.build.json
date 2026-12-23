@@ -4,6 +4,8 @@
     "declaration": true,
     "emitDeclarationOnly": true,
     "noEmit": false,
+    "types": [],
+    "lib": ["ES2022"],
     "rootDir": "src",
     "outDir": "dist"
   },
