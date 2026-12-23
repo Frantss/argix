@@ -1,0 +1,45 @@
+{
+  "name": "@argix/runner",
+  "version": "0.1.0",
+  "private": false,
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/Frantss/argix.git",
+    "directory": "packages/runner"
+  },
+  "homepage": "https://github.com/Frantss/argix/tree/main/packages/runner",
+  "bugs": {
+    "url": "https://github.com/Frantss/argix/issues"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "type": "module",
+  "sideEffects": false,
+  "files": [
+    "dist"
+  ],
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "lint": "biome check src test",
+    "format": "biome format --write src test",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "test": "bun test"
+  },
+  "peerDependencies": {
+    "@argix/describe": "workspace:^",
+    "@argix/parse": "workspace:^",
+    "@argix/terminal": "workspace:^"
+  },
+  "devDependencies": {
+    "@argix/describe": "workspace:*",
+    "@argix/parse": "workspace:*",
+    "@argix/terminal": "workspace:*"
+  }
+}

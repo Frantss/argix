@@ -7,6 +7,7 @@
       "devDependencies": {
         "@argix/describe": "workspace:*",
         "@argix/parse": "workspace:*",
+        "@argix/runner": "workspace:*",
         "@argix/terminal": "workspace:*",
         "@biomejs/biome": "^2.3.8",
         "@types/bun": "^1.3.5",
@@ -34,6 +35,20 @@
         "@argix/describe": "workspace:^",
       },
     },
+    "packages/runner": {
+      "name": "@argix/runner",
+      "version": "0.1.0",
+      "devDependencies": {
+        "@argix/describe": "workspace:*",
+        "@argix/parse": "workspace:*",
+        "@argix/terminal": "workspace:*",
+      },
+      "peerDependencies": {
+        "@argix/describe": "workspace:^",
+        "@argix/parse": "workspace:^",
+        "@argix/terminal": "workspace:^",
+      },
+    },
     "packages/terminal": {
       "name": "@argix/terminal",
       "version": "0.1.0",
@@ -49,6 +64,8 @@
     "@argix/describe": ["@argix/describe@workspace:packages/describe"],
 
     "@argix/parse": ["@argix/parse@workspace:packages/parse"],
+
+    "@argix/runner": ["@argix/runner@workspace:packages/runner"],
 
     "@argix/terminal": ["@argix/terminal@workspace:packages/terminal"],
 
