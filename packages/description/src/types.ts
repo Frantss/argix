@@ -131,11 +131,11 @@ export type Count<C = CountConfig> = Member<"count", number, C>;
 export type Rest = Member<"rest", readonly string[], RestConfig>;
 export type AnyMember = Member<MemberKind, unknown, unknown>;
 
-export interface Command<M = unknown> {
+export interface Command<M = unknown, Meta = unknown> {
   readonly [commandTag]: unknown;
-  readonly [typesTag]?: { readonly members: M };
+  readonly [typesTag]?: { readonly members: M; readonly meta: Meta };
 }
-export type AnyCommand = Command<unknown>;
+export type AnyCommand = Command<unknown, unknown>;
 
 export interface Lazy<C extends AnyCommand = AnyCommand, Cfg = LazyConfig> {
   readonly [lazyTag]: unknown;
@@ -176,7 +176,7 @@ type Own<M> = Simplify<{ readonly [K in ValueKeys<M>]: OutputOf<M[K]> }>;
 type Inheritable<M> = { readonly [K in InheritableKeys<M>]: OutputOf<M[K]> };
 
 type MembersOf<C> =
-  C extends Command<infer M>
+  C extends Command<infer M, unknown>
     ? M
     : C extends Lazy<infer L, unknown>
       ? MembersOf<L>
@@ -209,10 +209,10 @@ type ChildName<K, C> =
     ? Cfg extends { readonly name: infer N extends string }
       ? N
       : Kebab<K & string>
-    : MembersOf<C> extends {
-          readonly [metaTag]: { readonly name: infer N extends string };
-        }
-      ? N
+    : C extends Command<unknown, infer Meta>
+      ? Meta extends { readonly name: infer N extends string }
+        ? N
+        : Kebab<K & string>
       : Kebab<K & string>;
 
 type Join<P extends string, N extends string> = P extends "" ? N : `${P} ${N}`;

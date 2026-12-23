@@ -45,7 +45,10 @@ export function commandNames(
 
 export function command<const M extends Members>(
   members: M & Check<M>,
-): Command<M> {
+): Command<
+  { [K in keyof M as K extends string ? K : never]: M[K] },
+  M[typeof metaTag]
+> {
   const source = members as Record<PropertyKey, unknown>;
   const issues: Issue[] = [];
   const meta = (
@@ -102,7 +105,7 @@ export function command<const M extends Members>(
       extensions: extensionsOf(source),
       subtree,
     } satisfies CommandDescriptor),
-  }) as unknown as Command<M>;
+  }) as unknown as Command<never, never>;
 }
 
 function checkMeta(
