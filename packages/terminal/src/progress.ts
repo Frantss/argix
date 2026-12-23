@@ -10,7 +10,7 @@ export function activities(host: PromptHost, motion: boolean) {
   let stop: (() => void) | undefined;
   function spinner(label: Text) {
     stop?.();
-    const frames = host.unicode ? "◐◓◑◒" : "|/-\\";
+    const frames = host.unicode ? "○◔◑◕●◕◑◔" : "|/-\\";
     let index = 0;
     let active = true;
     let visible = false;
@@ -22,7 +22,7 @@ export function activities(host: PromptHost, motion: boolean) {
         text(
           host.style(
             "accent",
-            motion ? frames[index++ % frames.length] : host.unicode ? "…" : ".",
+            motion ? frames[index] : host.unicode ? "…" : ".",
           ),
           "  ",
           label,
@@ -32,7 +32,14 @@ export function activities(host: PromptHost, motion: boolean) {
     const timer = host.interactive
       ? setTimeout(() => {
           frame();
-          if (motion) interval = setInterval(frame, 90);
+          if (motion)
+            interval = setInterval(
+              () => {
+                index = (index + 1) % frames.length;
+                frame();
+              },
+              host.unicode ? 80 : 90,
+            );
         }, 150)
       : undefined;
     function end(line?: Text) {
