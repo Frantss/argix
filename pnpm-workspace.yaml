@@ -3,11 +3,14 @@ packages:
   - bench
 
 catalog:
-  vite-plus: 1.4.0
+  vite: npm:@voidzero-dev/vite-plus-core@8.4.4001
+  vite-plus: 1.11.1
 
 overrides:
-  vite@*: npm:@voidzero-dev/vite-plus-core@1.4.0
+  vite@*: "catalog:"
 
 peerDependencyRules:
+  allowAny:
+    - vite
   allowedVersions:
-    vite: 1.4.0
+    vite: "*"
