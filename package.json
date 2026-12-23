@@ -17,7 +17,8 @@
     "bench": "bun run build && bun bench/benchmark.ts",
     "bench:bundle": "bun run build && bun install --cwd bench --silent && bun bench/compare-bundle.ts",
     "bench:perf": "bun run build && bun install --cwd bench --silent && bun bench/compare-perf.ts",
-    "bench:compare": "bun run build && bun install --cwd bench --silent && bun bench/compare-bundle.ts && bun bench/compare-perf.ts"
+    "bench:compare": "bun run build && bun install --cwd bench --silent && bun bench/compare-bundle.ts && bun bench/compare-perf.ts",
+    "bench:graph": "bun run build && bun install --cwd bench --silent && bun bench/compare-graph.ts"
   },
   "devDependencies": {
     "@argix/describe": "workspace:*",
