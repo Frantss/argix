@@ -1,13 +1,13 @@
 import {
   command,
   flag,
+  type InferOutput,
   inspect,
   meta,
   parser,
-  type InferOutput,
 } from "@argix/description";
 
-const cli = command({
+export const cli = command({
   ...meta({ name: "consumer" }),
   ...parser({ shortGroups: false }),
   verbose: flag(),
