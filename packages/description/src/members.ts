@@ -6,8 +6,11 @@ import type {
   ArgumentConfig,
   Count,
   CountConfig,
+  Empty,
   Flag,
   FlagConfig,
+  ListSchema,
+  MemberConfig,
   MemberKind,
   MetaConfig,
   Option,
@@ -15,6 +18,7 @@ import type {
   ParserConfig,
   Rest,
   RestConfig,
+  ScalarSchema,
 } from "./types.js";
 
 type Infer<S extends StandardSchemaV1> = StandardSchemaV1.InferOutput<S>;
@@ -39,7 +43,7 @@ function make(
   kind: MemberKind,
   schema: StandardSchemaV1 | undefined,
   config: object,
-): any {
+): unknown {
   if (kind === "argument" || kind === "option") {
     const std = (
       schema as { "~standard"?: { validate?: unknown } } | undefined
@@ -56,20 +60,20 @@ function make(
   }
   const frozen = freezeConfig(config);
   return Object.freeze({
-    [memberTag]: Object.freeze({ kind, schema, config: frozen }),
+    [memberTag]: Object.freeze({
+      kind,
+      schema,
+      config: frozen as MemberConfig,
+    }),
   });
 }
 
-export function argument<
-  S extends StandardSchemaV1<string | undefined, unknown>,
->(
-  schema: S,
+export function argument<S extends StandardSchemaV1>(
+  schema: ScalarSchema<S>,
   config?: ArgumentConfig & { readonly multiple?: false },
 ): Argument<Infer<S>>;
-export function argument<
-  S extends StandardSchemaV1<readonly string[], unknown>,
->(
-  schema: S,
+export function argument<S extends StandardSchemaV1>(
+  schema: ListSchema<S>,
   config: ArgumentConfig & { readonly multiple: true },
 ): Argument<Infer<S>>;
 export function argument(
@@ -80,41 +84,39 @@ export function argument(
 }
 
 export function option<
-  S extends StandardSchemaV1<string | undefined, unknown>,
-  const C extends OptionConfig & { readonly multiple?: false } = {},
->(schema: S, config?: C): Option<Infer<S>, NoInfer<C>>;
+  S extends StandardSchemaV1,
+  const C extends OptionConfig & { readonly multiple?: false } = Empty,
+>(schema: ScalarSchema<S>, config?: C): Option<Infer<S>, NoInfer<C>>;
 export function option<
-  S extends StandardSchemaV1<readonly string[], unknown>,
+  S extends StandardSchemaV1,
   const C extends OptionConfig & { readonly multiple: true },
->(schema: S, config: C): Option<Infer<S>, NoInfer<C>>;
+>(schema: ListSchema<S>, config: C): Option<Infer<S>, NoInfer<C>>;
 export function option(schema: StandardSchemaV1, config: object = {}): unknown {
   return make("option", schema, config);
 }
 
-export function flag<const C extends FlagConfig = {}>(
+export function flag<const C extends FlagConfig = Empty>(
   config?: C,
 ): Flag<NoInfer<C>> {
-  return make("flag", undefined, config ?? {});
+  return make("flag", undefined, config ?? {}) as Flag<NoInfer<C>>;
 }
 
-export function count<const C extends CountConfig = {}>(
+export function count<const C extends CountConfig = Empty>(
   config?: C,
 ): Count<NoInfer<C>> {
-  return make("count", undefined, config ?? {});
+  return make("count", undefined, config ?? {}) as Count<NoInfer<C>>;
 }
 
 export function rest(config: RestConfig = {}): Rest {
-  return make("rest", undefined, config);
+  return make("rest", undefined, config) as Rest;
 }
 
-/** Spread into `command({...})`: name, version, description, aliases, examples, default command. */
 export function meta<const T extends MetaConfig>(
   config: T,
 ): { readonly [metaTag]: T } {
   return Object.freeze({ [metaTag]: freezeConfig(config) as T });
 }
 
-/** Spread into `command({...})`: parser policies, inherited by nested commands. */
 export function parser<const T extends ParserConfig>(
   config: T,
 ): { readonly [parserTag]: T } {

@@ -72,24 +72,21 @@ describe("type inference", () => {
         Out,
         | {
             readonly command: "inspect coupling";
-            readonly data: {
-              readonly verbose: number;
-              readonly json: boolean;
-              readonly depth: number;
-              readonly target: string;
-            };
+            readonly verbose: number;
+            readonly json: boolean;
+            readonly depth: number;
+            readonly target: string;
           }
         | {
             readonly command: "inspect scan";
-            readonly data: {
-              readonly verbose: number;
-              readonly json: boolean;
-              readonly fast: boolean;
-            };
+            readonly verbose: number;
+            readonly json: boolean;
+            readonly fast: boolean;
           }
         | {
             readonly command: "serve";
-            readonly data: { readonly verbose: number; readonly port: number };
+            readonly verbose: number;
+            readonly port: number;
           }
       >
     >();
@@ -127,6 +124,81 @@ describe("type inference", () => {
       >
     >();
     expect(cli).toBeDefined();
+  });
+});
+
+describe("schema inputs", () => {
+  test("accepts unknown, literal and optional array inputs", () => {
+    const cli = command({
+      any: option(v.unknown()),
+      mode: option(v.picklist(["a", "b"])),
+      maybe: option(v.optional(v.string())),
+      list: option(v.optional(v.array(v.string())), { multiple: true }),
+      anyList: argument(v.unknown(), { multiple: true }),
+    });
+    const tuple = command({
+      pair: argument(v.tuple([v.string(), v.string()]), { multiple: true }),
+    });
+    expect(tuple).toBeDefined();
+    assertType<Equal<InferOutput<typeof cli>["mode"], "a" | "b">>();
+    assertType<Equal<InferOutput<typeof cli>["list"], string[] | undefined>>();
+    expect(cli).toBeDefined();
+  });
+
+  test("rejects incompatible inputs", () => {
+    const check = () => {
+      // @ts-expect-error number input
+      option(v.number());
+      // @ts-expect-error boolean input
+      argument(v.boolean());
+      // @ts-expect-error list of numbers
+      option(v.array(v.number()), { multiple: true });
+      // @ts-expect-error scalar schema for a list
+      argument(v.string(), { multiple: true });
+    };
+    expect(check).toBeDefined();
+  });
+});
+
+describe("static conflict analysis", () => {
+  test("dynamic names and aliases never produce static conflicts", () => {
+    const dynamic: string = "q";
+    const dynamicName: string = "long-c";
+    const aliases: readonly string[] = ["r", "s"];
+    const cli = command({
+      a: option(v.string(), { alias: dynamic }),
+      b: option(v.string(), { alias: aliases }),
+      c: option(v.string(), { name: dynamicName }),
+      d: option(v.string(), { alias: "x" }),
+      e: flag({ negatable: true }),
+    });
+    expect(cli).toBeDefined();
+  });
+
+  test("inferred field collisions", () => {
+    const check = () => {
+      // @ts-expect-error child field port collides with the inherited port
+      command({
+        port: option(v.string()),
+        serve: command({ port: option(v.string(), { name: "p2" }) }),
+      });
+      // @ts-expect-error nested descendants count too
+      command({
+        port: option(v.string()),
+        a: command({
+          b: command({ port: option(v.string(), { name: "deep" }) }),
+        }),
+      });
+      // @ts-expect-error command is the discriminant of nested results
+      command({ command: option(v.string()), a: command({}) });
+      command({
+        port: option(v.string()),
+        a: command({ other: flag() }),
+        b: command({ port2: flag() }),
+      });
+      command({ command: option(v.string()) });
+    };
+    expect(check).toBeDefined();
   });
 });
 
