@@ -321,10 +321,9 @@ type Negation<K, C> = C extends { readonly negatable: true }
   : never;
 type Spellings<K, X> =
   KindOf<X> extends "option" | "flag" | "count"
-    ?
-        | Spell<NameOf<K, ConfigOf<X>>>
-        | Spell<AliasesOf<ConfigOf<X>>>
-        | Spell<Negation<K, ConfigOf<X>>>
+    ? | Spell<NameOf<K, ConfigOf<X>>>
+      | Spell<AliasesOf<ConfigOf<X>>>
+      | Spell<Negation<K, ConfigOf<X>>>
     : never;
 type Pairs<M> = {
   [K in StrKeys<M>]: Spellings<K, M[K]> extends infer S
@@ -341,14 +340,13 @@ type DupSpellings<M, P = Pairs<M>> = P extends [infer K, infer S]
 
 type DescendantKeys<M, Depth extends unknown[] = []> = Depth["length"] extends 8
   ? never
-  :
-      | Literal<ValueKeys<M>>
-      | {
-          [K in ChildKeys<M>]: DescendantKeys<
-            MembersOf<M[K]>,
-            [...Depth, unknown]
-          >;
-        }[ChildKeys<M>];
+  : | Literal<ValueKeys<M>>
+    | {
+        [K in ChildKeys<M>]: DescendantKeys<
+          MembersOf<M[K]>,
+          [...Depth, unknown]
+        >;
+      }[ChildKeys<M>];
 type FieldCollisions<M> =
   | {
       [K in ChildKeys<M>]: Extract<
