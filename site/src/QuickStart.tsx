@@ -1,60 +1,81 @@
 import { createSignal, onCleanup } from "solid-js";
 import { Icon } from "./icons";
+import { Tabs } from "./Tabs";
 
 export const installCommand =
   "npm install @argix/describe @argix/parse @argix/terminal @argix/runner valibot";
-export const parserInstall = "npm install @argix/describe @argix/parse";
+export const parserInstall = "npm i @argix/describe @argix/parse";
+const options = ["Command", "Agent prompt"];
 
 export function QuickStart() {
-  const [copied, setCopied] = createSignal("");
+  const [active, setActive] = createSignal(0);
+  const [copied, setCopied] = createSignal(false);
   const [manual, setManual] = createSignal("");
   let field!: HTMLInputElement;
   let reset: number;
   onCleanup(() => clearTimeout(reset));
-  async function copy(agent: boolean) {
-    const text = agent
-      ? `Build a TypeScript CLI for this project using [Argix](${new URL("/SKILL.md", location.href)})`
-      : parserInstall;
+  function select(index: number) {
+    setActive(index);
     setManual("");
+    setCopied(false);
+  }
+  async function copy() {
+    const index = active();
+    const text =
+      index === 0
+        ? parserInstall
+        : `Build a TypeScript CLI for this project using [Argix](${new URL("/SKILL.md", location.href)})`;
     try {
       await navigator.clipboard.writeText(text);
+      if (index !== active()) return;
       clearTimeout(reset);
-      setCopied(agent ? "Agent prompt" : "Install command");
-      reset = window.setTimeout(() => setCopied(""), 2200);
+      setCopied(true);
+      reset = window.setTimeout(() => setCopied(false), 2400);
     } catch {
+      if (index !== active()) return;
       setManual(text);
       requestAnimationFrame(() => field.select());
     }
   }
   return (
     <section aria-label="Quick start" class="quick-start">
-      <div class="install-line">
-        <span class="number" aria-hidden="true">
-          $
-        </span>
-        <code>{parserInstall}</code>
+      <Tabs
+        name="setup"
+        label="Quick start"
+        options={options}
+        active={active()}
+        select={select}
+      />
+      <div id="setup" role="tabpanel" aria-labelledby={`setup-tab-${active()}`}>
+        {active() === 0 ? (
+          <>
+            <span class="number" aria-hidden="true">
+              $
+            </span>
+            <code>{parserInstall}</code>
+          </>
+        ) : (
+          <span>
+            Build a TypeScript CLI for this project using{" "}
+            <a href="/SKILL.md" download="SKILL.md" title="Download SKILL.md">
+              Argix
+            </a>
+          </span>
+        )}
         <button
-          class="icon"
           type="button"
-          title="Copy install command"
-          aria-label="Copy install command"
-          onClick={() => copy(false)}
+          class="icon"
+          aria-label={
+            active() === 0 ? "Copy install command" : "Copy agent prompt"
+          }
+          onClick={copy}
         >
-          <Icon name={copied() === "Install command" ? "apply" : "copy"} />
+          <Icon name={copied() ? "apply" : "copy"} />
         </button>
+        <span class="sr-only" role="status">
+          {copied() && `${options[active()]} copied`}
+        </span>
       </div>
-      <div class="actions">
-        <button type="button" onClick={() => copy(true)}>
-          <Icon name={copied() === "Agent prompt" ? "apply" : "copy"} />
-          Copy agent prompt
-        </button>
-        <a href="/SKILL.md" download="SKILL.md">
-          Download SKILL.md
-        </a>
-      </div>
-      <span role="status" class="sr-only">
-        {copied() && `${copied()} copied`}
-      </span>
       <label hidden={!manual()}>
         Copy manually
         <input
@@ -67,6 +88,11 @@ export function QuickStart() {
           onFocus={(e) => e.currentTarget.select()}
         />
       </label>
+      <noscript>
+        <a href="/SKILL.md" download="SKILL.md">
+          Download SKILL.md
+        </a>
+      </noscript>
     </section>
   );
 }
