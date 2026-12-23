@@ -19,7 +19,7 @@ test("groups share one indicator column with the progress bar", async () => {
     g.outro("Done");
   });
   expect(term.stderr.text).toStartWith(
-    "╭  Upload\n○  Files  ████████████░░░░░░░░  60%",
+    "╭  Upload\n⠋  Files  ████████████░░░░░░░░  60%",
   );
   expect(term.stderr.text).toEndWith("✔  Saved\n╰  Done\n");
 });
@@ -53,7 +53,7 @@ test("narrow terminals retain the percentage", async () => {
   expect(term.stderr.text).toContain("50%");
 });
 
-test("the circle fills and empties on timer ticks, independent of label updates", async () => {
+test("the Braille spinner advances on timer ticks, independent of label updates", async () => {
   const term = terminal({ interactive: true, colors: false });
   const spinner = term.spinner("Working");
   const frames: string[] = [];
@@ -64,13 +64,13 @@ test("the circle fills and empties on timer ticks, independent of label updates"
   term.stderr.write = (line) => {
     if (!line.endsWith("  Working")) return;
     frames.push(line[0] as string);
-    if (frames.length === 9) done();
+    if (frames.length === 11) done();
   };
   try {
     await cycle;
-    expect(frames.join("")).toBe("○◔◑◕●◕◑◔○");
+    expect(frames.join("")).toBe("⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏⠋");
     spinner.update("Working");
-    expect(frames.at(-1)).toBe("○");
+    expect(frames.at(-1)).toBe("⠋");
   } finally {
     spinner.stop();
   }

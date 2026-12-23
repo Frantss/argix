@@ -10,7 +10,7 @@ export function activities(host: PromptHost, motion: boolean) {
   let stop: (() => void) | undefined;
   function spinner(label: Text) {
     stop?.();
-    const frames = host.unicode ? "○◔◑◕●◕◑◔" : "|/-\\";
+    const frames = host.unicode ? "⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏" : "|/-\\";
     let index = 0;
     let active = true;
     let visible = false;
