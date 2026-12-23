@@ -15,7 +15,9 @@
     "test:consumer": "bun run build && tsc --target ES2022 --module NodeNext --moduleResolution NodeNext --strict --declaration --emitDeclarationOnly --skipLibCheck false --typeRoots ./dist/consumer/empty-types --outDir ./dist/consumer tests/consumer/cli.ts && bun tests/consumer/cli.ts",
     "test:packed": "bun run build && sh tests/consumer/packed.sh",
     "bench": "bun run build && bun bench/benchmark.ts",
-    "bench:bundle": "bun run build && bun install --cwd bench --silent && bun bench/compare-bundle.ts"
+    "bench:bundle": "bun run build && bun install --cwd bench --silent && bun bench/compare-bundle.ts",
+    "bench:perf": "bun run build && bun install --cwd bench --silent && bun bench/compare-perf.ts",
+    "bench:compare": "bun run build && bun install --cwd bench --silent && bun bench/compare-bundle.ts && bun bench/compare-perf.ts"
   },
   "devDependencies": {
     "@argix/describe": "workspace:*",
