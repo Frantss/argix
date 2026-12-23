@@ -27,6 +27,8 @@ export interface ArgumentInfo extends Presentation {
   readonly metavar: string | undefined;
   readonly multiple: boolean;
   readonly schema: StandardSchemaV1;
+  readonly required: boolean | undefined;
+  readonly defaultDescription: string | undefined;
 }
 
 export interface RestInfo extends Presentation {
@@ -45,6 +47,8 @@ export interface OptionInfo extends Presentation {
   readonly multiple: boolean;
   readonly env: string | undefined;
   readonly schema: StandardSchemaV1;
+  readonly required: boolean | undefined;
+  readonly defaultDescription: string | undefined;
 }
 
 export interface FlagInfo extends Presentation {
@@ -153,6 +157,8 @@ function member(
         metavar: c.metavar ?? name.toUpperCase(),
         multiple: c.multiple === true,
         schema: schemaOf(m),
+        required: c.required,
+        defaultDescription: c.defaultDescription,
       });
     case "rest":
       return Object.freeze({ kind: "rest", ...base, metavar: c.metavar });
@@ -165,6 +171,8 @@ function member(
         multiple: c.multiple === true,
         env: c.env,
         schema: schemaOf(m),
+        required: c.required,
+        defaultDescription: c.defaultDescription,
       });
     case "flag":
       return Object.freeze({

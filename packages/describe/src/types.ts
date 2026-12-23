@@ -27,6 +27,8 @@ interface Common extends Extensions {
 export interface ArgumentConfig extends Common {
   readonly name?: string;
   readonly metavar?: string;
+  readonly required?: boolean;
+  readonly defaultDescription?: string;
 }
 
 export interface RestConfig extends Common {
@@ -38,6 +40,8 @@ interface OptionBase extends Common {
   readonly name?: string;
   readonly alias?: string | readonly string[];
   readonly metavar?: string;
+  readonly required?: boolean;
+  readonly defaultDescription?: string;
 }
 
 export type OptionConfig = OptionBase &
@@ -105,6 +109,8 @@ export interface MemberConfig extends Extensions {
   readonly env?: string;
   readonly default?: boolean;
   readonly negatable?: boolean;
+  readonly required?: boolean;
+  readonly defaultDescription?: string;
 }
 
 export interface MemberDescriptor {
