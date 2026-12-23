@@ -1,5 +1,7 @@
 import { expect, expectTypeOf, test } from "bun:test";
+import { PassThrough } from "node:stream";
 import * as v from "valibot";
+import { keyboard } from "../src/process.js";
 import { groupPrompts, InteractionCancelled, prompts } from "../src/prompts.js";
 import type { PromptHost } from "../src/runtime.js";
 import type { Text } from "../src/text.js";
@@ -210,4 +212,67 @@ test("abort interrupts submission even when an async provider ignores its signal
   });
   setTimeout(() => controller.abort(), 5);
   expect(await response).toEqual({ success: false, reason: "interrupted" });
+});
+
+test("raw Ctrl+C interrupts a pending provider and releases the stream", async () => {
+  const input = Object.assign(new PassThrough(), {
+    isTTY: true,
+    isRaw: false,
+    setRawMode(raw: boolean) {
+      this.isRaw = raw;
+      return this;
+    },
+  });
+  const stream = keyboard(input as unknown as typeof process.stdin);
+  const screen = host([]);
+  const p = prompts({
+    ...screen.promptHost,
+    keys: (cancel) => stream.keys(screen.promptHost.signal, cancel),
+  });
+  let aborted = false;
+  const prompt = p.select("Name", {
+    options: (_, signal) => {
+      signal.addEventListener("abort", () => {
+        aborted = true;
+      });
+      return new Promise<never>(() => {});
+    },
+  });
+  input.write("\r");
+  await Bun.sleep(10);
+  input.write("\x03");
+  expect(await prompt).toEqual({ success: false, reason: "interrupted" });
+  expect(input.isRaw).toBe(false);
+  expect(aborted).toBe(true);
+});
+
+test("raw escape dismisses an in-flight schema check", async () => {
+  const input = Object.assign(new PassThrough(), {
+    isTTY: true,
+    isRaw: false,
+    setRawMode(raw: boolean) {
+      this.isRaw = raw;
+      return this;
+    },
+  });
+  const stream = keyboard(input as unknown as typeof process.stdin);
+  const screen = host([]);
+  const p = prompts({
+    ...screen.promptHost,
+    keys: (cancel) => stream.keys(screen.promptHost.signal, cancel),
+  });
+  const prompt = p.input("Name", {
+    schema: {
+      "~standard": {
+        version: 1,
+        vendor: "test",
+        validate: () => new Promise<never>(() => {}),
+      },
+    },
+  });
+  input.write("hello\r");
+  await Bun.sleep(10);
+  input.write("\x1b");
+  expect(await prompt).toEqual({ success: false, reason: "cancelled" });
+  expect(input.isRaw).toBe(false);
 });

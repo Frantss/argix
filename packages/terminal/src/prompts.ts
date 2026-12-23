@@ -332,6 +332,7 @@ async function interact<T>(
   const interrupted = new Promise<undefined>((resolve) => {
     stop = () => resolve(undefined);
   });
+  let cancelled: "cancelled" | "interrupted" | undefined;
   const abort = () => {
     loadController?.abort();
     stop();
@@ -339,8 +340,12 @@ async function interact<T>(
   host.signal.addEventListener("abort", abort, { once: true });
   try {
     search(true);
-    paint();
-    for await (const key of host.keys()) {
+    const keys = host.keys((reason) => {
+      cancelled = reason;
+      abort();
+    });
+    queueMicrotask(paint);
+    for await (const key of keys) {
       if (host.signal.aborted || key === "\x03")
         return { success: false, reason: "interrupted" };
       if (key === "\x1b") return { success: false, reason: "cancelled" };
@@ -356,10 +361,10 @@ async function interact<T>(
           if (!pending) search(false, true);
           await Promise.race([pending, interrupted]);
         }
-        if (host.signal.aborted) break;
+        if (cancelled || host.signal.aborted) break;
         if (choice && (failed || (!multiple && cursor < 0))) continue;
         const result = await Promise.race([validate(), interrupted]);
-        if (!result || host.signal.aborted) break;
+        if (!result || cancelled || host.signal.aborted) break;
         if (result.issues) {
           error = secret
             ? "Invalid password"
@@ -401,7 +406,7 @@ async function interact<T>(
     }
     return {
       success: false,
-      reason: host.signal.aborted ? "interrupted" : "cancelled",
+      reason: cancelled ?? (host.signal.aborted ? "interrupted" : "cancelled"),
     };
   } finally {
     closed = true;

@@ -10,9 +10,10 @@ export interface Output {
   write(value: string): void;
 }
 
+type Cancel = (reason: "cancelled" | "interrupted") => void;
 export interface Input {
   readonly interactive: boolean;
-  keys(signal: AbortSignal): AsyncIterable<string>;
+  keys(signal: AbortSignal, cancel?: Cancel): AsyncIterable<string>;
 }
 
 export interface Runtime {
@@ -31,7 +32,7 @@ export interface PromptHost {
   readonly interactive: boolean;
   readonly unicode: boolean;
   readonly columns: number;
-  keys(): AsyncIterable<string>;
+  keys(cancel: Cancel): AsyncIterable<string>;
   draw(lines: readonly Text[]): void;
   finish(line?: Text): void;
   style(role: "accent" | "success" | "error" | "muted", value: Text): Text;

@@ -18,7 +18,7 @@ export function keyboard(stdin: typeof process.stdin): Input {
   let reading = false;
   return {
     interactive: stdin.isTTY === true,
-    async *keys(signal) {
+    async *keys(signal, cancel) {
       if (!stdin.isTTY || signal.aborted) return;
       if (reading) throw new Error("A prompt is already reading input");
       const wasRaw = stdin.isRaw;
@@ -42,6 +42,13 @@ export function keyboard(stdin: typeof process.stdin): Input {
               timer = setTimeout(() => parse(true), 35);
               break;
             }
+          }
+          if (cancel && (key === "\x03" || key === "\x1b")) {
+            buffered = "";
+            queued.length = 0;
+            cancel(key === "\x03" ? "interrupted" : "cancelled");
+            stop();
+            break;
           }
           queued.push(key);
           buffered = buffered.slice(key.length);

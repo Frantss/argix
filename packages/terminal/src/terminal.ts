@@ -89,7 +89,7 @@ export function createTerminal(
       get columns() {
         return Math.max(1, (stderr.columns || 80) - (grouped ? 3 : 0));
       },
-      keys: () => stdin.keys(signal),
+      keys: (cancel) => stdin.keys(signal, cancel),
       style: (role, value) => theme[role](value),
       draw(lines) {
         erase();
