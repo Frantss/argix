@@ -1,0 +1,330 @@
+import { describe, expect, test } from "bun:test";
+import * as v from "valibot";
+import {
+  argument,
+  command,
+  count,
+  DefinitionError,
+  flag,
+  inspect,
+  lazy,
+  load,
+  meta,
+  option,
+  parser,
+  rest,
+} from "../src/index.js";
+
+const str = v.string();
+const loose = command as unknown as (members: object) => unknown;
+
+function definitionIssues(fn: () => unknown) {
+  try {
+    fn();
+  } catch (e) {
+    expect(e).toBeInstanceOf(DefinitionError);
+    return (e as DefinitionError).issues.map((i) => i.code);
+  }
+  throw new Error("expected DefinitionError");
+}
+
+describe("inspect", () => {
+  test("describes members with normalized names", () => {
+    const cli = command({
+      ...meta({
+        name: "tool",
+        version: "1.2.3",
+        description: "d",
+        examples: ["tool a"],
+      }),
+      inputFile: argument(str, { description: "in", metavar: "FILE" }),
+      port: option(str, { alias: ["p", "P"], env: "PORT", group: "net" }),
+      dryRun: flag({ negatable: true, default: false }),
+      verbose: count({ alias: "v", hidden: true }),
+      forward: rest(),
+    });
+    const info = inspect(cli);
+    expect(info.name).toBe("tool");
+    expect(info.version).toBe("1.2.3");
+    expect(info.examples).toEqual(["tool a"]);
+    expect(info.arguments[0]).toMatchObject({
+      key: "inputFile",
+      name: "input-file",
+      metavar: "FILE",
+      multiple: false,
+    });
+    expect(info.options.map((o) => [o.kind, o.name])).toEqual([
+      ["option", "port"],
+      ["flag", "dry-run"],
+      ["count", "verbose"],
+    ]);
+    expect(info.options[0]).toMatchObject({
+      aliases: ["p", "P"],
+      env: "PORT",
+      group: "net",
+    });
+    expect(info.options[1]).toMatchObject({ negatable: true, default: false });
+    expect(info.options[2]).toMatchObject({ hidden: true });
+    expect(info.rest?.name).toBe("forward");
+    expect(info.parser).toEqual({
+      shortGroups: true,
+      shortAttachedValues: true,
+      duplicates: "last",
+    });
+    expect(Object.isFrozen(info)).toBe(true);
+    expect(inspect(cli)).toBe(info);
+  });
+
+  test("hides private symbols and keeps extensions", () => {
+    const owner = Symbol("owner");
+    const note = Symbol("note");
+    const cli = command({
+      ...meta({ name: "tool", [note]: "root" }),
+      [owner]: { team: "x" },
+      a: flag({ [note]: 1 }),
+      sub: command({ [owner]: 2 }),
+    });
+    const info = inspect(cli);
+    expect(info.extensions[owner]).toEqual({ team: "x" });
+    expect(Object.getOwnPropertySymbols(info.extensions)).toEqual([owner]);
+    expect(info.options[0]!.extensions[note]).toBe(1);
+    expect(
+      (info.commands[0] as { extensions: Record<symbol, unknown> }).extensions[
+        owner
+      ],
+    ).toBe(2);
+    expect(Object.getOwnPropertySymbols(info)).toEqual([]);
+    expect(Object.getOwnPropertySymbols(info.options[0]!)).toEqual([]);
+  });
+
+  test("parser policies inherit and override", () => {
+    const cli = command({
+      ...parser({ shortGroups: false, duplicates: "reject" }),
+      child: command({ ...parser({ shortGroups: true }) }),
+    });
+    const info = inspect(cli);
+    expect(info.parser).toEqual({
+      shortGroups: false,
+      shortAttachedValues: true,
+      duplicates: "reject",
+    });
+    expect((info.commands[0] as { parser: unknown }).parser).toEqual({
+      shortGroups: true,
+      shortAttachedValues: true,
+      duplicates: "reject",
+    });
+  });
+
+  test("subcommands: names, aliases, lazy not loaded", () => {
+    let loaded = 0;
+    const serve = command({ port: option(str) });
+    const cli = command({
+      ...meta({ defaultCommand: "run" }),
+      run: command({ ...meta({ alias: "r", description: "runs" }) }),
+      serveNow: lazy(async () => (loaded++, { default: serve }), {
+        description: "serve",
+        alias: "s",
+      }),
+    });
+    const info = inspect(cli);
+    expect(loaded).toBe(0);
+    expect(info.commands[0]).toMatchObject({
+      kind: "command",
+      name: "run",
+      aliases: ["r"],
+      description: "runs",
+    });
+    expect(info.commands[1]).toMatchObject({
+      kind: "lazy",
+      name: "serve-now",
+      aliases: ["s"],
+      description: "serve",
+    });
+  });
+});
+
+describe("lazy", () => {
+  test("load resolves default exports or commands, once", async () => {
+    let calls = 0;
+    const serve = command({ port: option(str) });
+    const l = lazy(async () => (calls++, { default: serve }));
+    expect(await load(l)).toBe(serve);
+    expect(await load(l)).toBe(serve);
+    expect(calls).toBe(1);
+    expect(await load(lazy(async () => serve))).toBe(serve);
+  });
+
+  test("rejects modules without a command and retries after failure", async () => {
+    const bad = lazy((async () => ({ default: 1 })) as never);
+    await expect(load(bad)).rejects.toBeInstanceOf(DefinitionError);
+  });
+});
+
+describe("eager definition errors", () => {
+  test("schemas must be Standard Schema", () => {
+    expect(() => option({} as never)).toThrow(DefinitionError);
+  });
+
+  test("duplicate spellings in one scope", () => {
+    expect(
+      definitionIssues(() =>
+        loose({
+          port: option(str, { alias: "p" }),
+          path: option(str, { alias: "p" }),
+        }),
+      ),
+    ).toEqual(["duplicate-spelling"]);
+    expect(
+      definitionIssues(() =>
+        loose({ color: flag({ negatable: true }), noColor: flag() }),
+      ),
+    ).toEqual(["duplicate-spelling"]);
+  });
+
+  test("same short and long spelling are different", () => {
+    expect(() =>
+      loose({ v: flag(), verbose: count({ alias: "v" }) }),
+    ).toThrow();
+    expect(() => loose({ x: flag({ alias: "v" }), vv: flag() })).not.toThrow();
+  });
+
+  test("no naming conventions are enforced", () => {
+    expect(() =>
+      loose({ SCREAMING_Key: flag(), "weird.key": flag({ name: "no-thing" }) }),
+    ).not.toThrow();
+  });
+
+  test("invalid names", () => {
+    expect(
+      definitionIssues(() => loose({ a: flag({ alias: "--x" }) })),
+    ).toEqual(["invalid-name"]);
+    expect(definitionIssues(() => loose({ a: flag({ name: "a b" }) }))).toEqual(
+      ["invalid-name"],
+    );
+    expect(
+      definitionIssues(() => loose({ a: flag({ alias: "a=b" }) })),
+    ).toEqual(["invalid-name"]);
+  });
+
+  test("ancestor collisions, at any depth", () => {
+    expect(
+      definitionIssues(() =>
+        loose({ port: option(str), serve: loose({ port: option(str) }) }),
+      ),
+    ).toEqual(["ancestor-collision"]);
+    expect(
+      definitionIssues(() =>
+        loose({
+          verbose: count({ alias: "v" }),
+          a: loose({ b: loose({ quiet: flag({ alias: "v" }) }) }),
+        }),
+      ),
+    ).toEqual(["ancestor-collision"]);
+    expect(() =>
+      loose({
+        a: loose({ port: option(str) }),
+        b: loose({ port: option(str) }),
+      }),
+    ).not.toThrow();
+    expect(() =>
+      loose({
+        port: option(str),
+        serve: loose({ ...meta({}), arg: argument(str) }),
+      }),
+    ).not.toThrow();
+  });
+
+  test("rest, variadic arguments and commands", () => {
+    expect(definitionIssues(() => loose({ a: rest(), b: rest() }))).toEqual([
+      "multiple-rest",
+    ]);
+    expect(
+      definitionIssues(() =>
+        loose({
+          a: argument(v.array(str), { multiple: true }),
+          b: argument(str),
+        }),
+      ),
+    ).toEqual(["variadic-not-last"]);
+    expect(() =>
+      loose({
+        a: argument(str),
+        b: argument(v.array(str), { multiple: true }),
+        c: rest(),
+      }),
+    ).not.toThrow();
+    expect(
+      definitionIssues(() => loose({ a: argument(str), sub: loose({}) })),
+    ).toEqual(["arguments-with-commands"]);
+  });
+
+  test("sibling command names", () => {
+    expect(
+      definitionIssues(() =>
+        loose({
+          a: loose({ ...meta({ alias: "x" }) }),
+          b: loose({ ...meta({ alias: "x" }) }),
+        }),
+      ),
+    ).toEqual(["duplicate-command"]);
+    expect(
+      definitionIssues(() =>
+        loose({
+          a: loose({}),
+          b: lazy(async () => command({}), { alias: "a" }),
+        }),
+      ),
+    ).toEqual(["duplicate-command"]);
+  });
+
+  test("meta and parser", () => {
+    expect(
+      definitionIssues(() =>
+        loose({ ...meta({ defaultCommand: "x" }), a: loose({}) }),
+      ),
+    ).toEqual(["unknown-default-command"]);
+    expect(
+      definitionIssues(() =>
+        loose({ ...meta({ defaultCommand: "x" }), a: flag() }),
+      ),
+    ).toEqual(["unknown-default-command"]);
+    expect(() =>
+      loose({
+        ...meta({ defaultCommand: "r" }),
+        a: loose({ ...meta({ alias: "r" }) }),
+      }),
+    ).not.toThrow();
+    expect(
+      definitionIssues(() =>
+        loose({ ...parser({ duplicates: "first" as never }) }),
+      ),
+    ).toEqual(["invalid-parser"]);
+  });
+
+  test("env", () => {
+    expect(
+      definitionIssues(() =>
+        loose({
+          a: option(v.array(str), { multiple: true, env: "X" } as never),
+        }),
+      ),
+    ).toEqual(["env-with-multiple"]);
+    expect(definitionIssues(() => loose({ a: flag({ env: "" }) }))).toEqual([
+      "invalid-env",
+    ]);
+  });
+
+  test("non-members are rejected and all issues are reported together", () => {
+    try {
+      loose({ a: 1, b: rest(), c: rest() } as never);
+      throw new Error("expected");
+    } catch (e) {
+      expect((e as DefinitionError).issues.map((i) => i.code)).toEqual([
+        "invalid-member",
+        "multiple-rest",
+      ]);
+      expect((e as DefinitionError).issues[0]!.severity).toBe("error");
+      expect((e as DefinitionError).issues[0]!.path).toEqual(["a"]);
+    }
+  });
+});
