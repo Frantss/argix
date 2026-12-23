@@ -237,21 +237,22 @@ async function interact<T>(
       lines.push(line);
     }
     const submit: [string, string] = [
-      config.multiline ? "Ctrl+D" : "Enter",
+      config.multiline ? "ctrl+d" : "enter",
       "submit",
     ];
-    const cancel: [string, string] = ["Esc", "cancel"];
+    const cancel: [string, string] = ["esc", "cancel"];
     if (multiple) {
       hints(
-        ["Space", "toggle"],
-        [searchable ? "Ctrl+A" : "a", "all"],
-        [searchable ? "Ctrl+N" : "n", "none"],
-        [searchable ? "Ctrl+R" : "i", "invert"],
+        ["space", "toggle"],
+        [searchable ? "ctrl+a" : "a", "all"],
+        [searchable ? "ctrl+n" : "n", "none"],
+        [searchable ? "ctrl+r" : "i", "invert"],
+        submit,
+        cancel,
       );
-      hints(submit, cancel);
-    } else if (confirm) hints(["Y/N", "choose"], submit, cancel);
+    } else if (confirm) hints(["y/n", "choose"], submit, cancel);
     else if (choice || matches.length)
-      hints([host.unicode ? "↑↓" : "Arrows", "move"], submit, cancel);
+      hints([host.unicode ? "↑↓" : "arrows", "move"], submit, cancel);
     else hints(submit, cancel);
     host.draw(lines);
   }
