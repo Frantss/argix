@@ -1,6 +1,6 @@
 # Argix project plan
 
-Argix is a Bun workspace for development (dependencies, linting, formatting and builds) that publishes runtime-agnostic TypeScript ESM libraries. Applications own execution, process management, prompts and other effects. The libraries should be independently useful; each phase can ship without requiring later phases.
+Argix is a pnpm workspace for development (dependencies, linting, formatting and builds) that publishes runtime-agnostic TypeScript ESM libraries. Applications own execution, process management, prompts and other effects. The libraries should be independently useful; each phase can ship without requiring later phases.
 
 ## Sequence
 
