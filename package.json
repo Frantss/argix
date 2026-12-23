@@ -27,6 +27,7 @@
     "@argix/parse": "workspace:*",
     "@argix/runner": "workspace:*",
     "@argix/terminal": "workspace:*",
+    "acorn": "^8.19.2",
     "tla-ts": "0.0.24",
     "typescript": "^5.9.3",
     "valibot": "^1.2.0",
