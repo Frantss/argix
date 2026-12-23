@@ -86,15 +86,18 @@ describe("inspect", () => {
     });
     const info = inspect(cli);
     expect(info.extensions[owner]).toEqual({ team: "x" });
-    expect(Object.getOwnPropertySymbols(info.extensions)).toEqual([owner]);
-    expect(info.options[0]!.extensions[note]).toBe(1);
+    expect(Object.getOwnPropertySymbols(info.extensions)).toEqual([
+      note,
+      owner,
+    ]);
+    expect(info.options[0]?.extensions[note]).toBe(1);
     expect(
       (info.commands[0] as { extensions: Record<symbol, unknown> }).extensions[
         owner
       ],
     ).toBe(2);
     expect(Object.getOwnPropertySymbols(info)).toEqual([]);
-    expect(Object.getOwnPropertySymbols(info.options[0]!)).toEqual([]);
+    expect(Object.getOwnPropertySymbols(info.options[0] ?? {})).toEqual([]);
   });
 
   test("parser policies inherit and override", () => {
@@ -121,10 +124,16 @@ describe("inspect", () => {
     const cli = command({
       ...meta({ defaultCommand: "run" }),
       run: command({ ...meta({ alias: "r", description: "runs" }) }),
-      serveNow: lazy(async () => (loaded++, { default: serve }), {
-        description: "serve",
-        alias: "s",
-      }),
+      serveNow: lazy(
+        async () => {
+          loaded++;
+          return { default: serve };
+        },
+        {
+          description: "serve",
+          alias: "s",
+        },
+      ),
     });
     const info = inspect(cli);
     expect(loaded).toBe(0);
@@ -147,11 +156,21 @@ describe("lazy", () => {
   test("load resolves default exports or commands, once", async () => {
     let calls = 0;
     const serve = command({ port: option(str) });
-    const l = lazy(async () => (calls++, { default: serve }));
+    const l = lazy(async () => {
+      calls++;
+      return { default: serve };
+    });
     expect(await load(l)).toBe(serve);
     expect(await load(l)).toBe(serve);
     expect(calls).toBe(1);
     expect(await load(lazy(async () => serve))).toBe(serve);
+  });
+
+  test("copies alias arrays when registering lazy commands", () => {
+    const aliases = ["short"];
+    const entry = lazy(async () => command({}), { alias: aliases });
+    aliases.push("changed");
+    expect(inspect(command({ entry })).commands[0]?.aliases).toEqual(["short"]);
   });
 
   test("rejects modules without a command and retries after failure", async () => {
@@ -231,6 +250,24 @@ describe("eager definition errors", () => {
         port: option(str),
         serve: loose({ ...meta({}), arg: argument(str) }),
       }),
+    ).not.toThrow();
+  });
+
+  test("output key collisions use keys rather than CLI spellings", () => {
+    expect(
+      definitionIssues(() =>
+        loose({
+          quiet: option(str, { name: "silent" }),
+          child: loose({ quiet: argument(str, { name: "value" }) }),
+        }),
+      ),
+    ).toEqual(["ancestor-collision"]);
+    expect(
+      definitionIssues(() => loose({ command: flag(), child: loose({}) })),
+    ).toEqual(["ancestor-collision"]);
+    expect(() => loose({ command: flag() })).not.toThrow();
+    expect(() =>
+      loose({ quiet: option(str), child: loose({ other: argument(str) }) }),
     ).not.toThrow();
   });
 
@@ -323,8 +360,8 @@ describe("eager definition errors", () => {
         "invalid-member",
         "multiple-rest",
       ]);
-      expect((e as DefinitionError).issues[0]!.severity).toBe("error");
-      expect((e as DefinitionError).issues[0]!.path).toEqual(["a"]);
+      expect((e as DefinitionError).issues[0]?.severity).toBe("error");
+      expect((e as DefinitionError).issues[0]?.path).toEqual(["a"]);
     }
   });
 });

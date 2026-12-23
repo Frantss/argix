@@ -43,10 +43,6 @@ export function commandNames(
   return [cfg.name ?? kebab(key), ...toList(cfg.alias)];
 }
 
-/**
- * Describes a command from flat members. Throws `DefinitionError` for real
- * conflicts only; naming conventions are never enforced.
- */
 export function command<const M extends Members>(
   members: M & Check<M>,
 ): Command<M> {
@@ -206,7 +202,7 @@ function checkMembers(entries: readonly Entry[], issues: Issue[]): void {
       error(
         "multiple-rest",
         `only one rest() member is allowed, found ${rests.map((r) => `"${r.key}"`).join(", ")}`,
-        [rests[1]!.key],
+        [rests[1]?.key],
       ),
     );
   }
@@ -335,6 +331,24 @@ function checkInheritance(
     for (const spelling of spellingsOf(entry.key, entry.member))
       own.set(spelling, entry.key);
   }
+  const outputKeys = new Map<string, string>();
+  if (entries.some((entry) => entry.type !== "member"))
+    outputKeys.set("command", "");
+  const collectOutputKeys = (children: readonly Entry[], path: string) => {
+    const commands = children.filter((entry) => entry.type !== "member");
+    if (commands.length > 0) outputKeys.set("command", path);
+    for (const child of children) {
+      if (child.type === "member") {
+        outputKeys.set(child.key, `${path} ${child.key}`.trim());
+      } else if (child.type === "command") {
+        collectOutputKeys(child.command.entries, `${path} ${child.key}`.trim());
+      }
+    }
+  };
+  for (const entry of entries) {
+    if (entry.type === "command")
+      collectOutputKeys(entry.command.entries, entry.key);
+  }
   const subtree = new Map(own);
   for (const entry of entries) {
     if (entry.type !== "command") continue;
@@ -352,23 +366,46 @@ function checkInheritance(
         subtree.set(spelling, `${entry.key} ${where}`.trim());
     }
   }
+  const checkedKeys = new Set<string>();
+  for (const key of own.values()) {
+    if (checkedKeys.has(key)) continue;
+    checkedKeys.add(key);
+    const path = outputKeys.get(key);
+    const childKey = path?.split(" ")[0];
+    if (
+      path !== undefined &&
+      !issues.some(
+        (issue) =>
+          issue.code === "ancestor-collision" && issue.path?.[0] === childKey,
+      )
+    ) {
+      issues.push(
+        error(
+          "ancestor-collision",
+          `output key "${key}" in "${path}" collides with option "${key}" inherited from its parent`,
+          [childKey ?? "command"],
+        ),
+      );
+    }
+  }
   return subtree;
 }
 
-/**
- * Registers a subcommand whose definition loads on demand. Name, aliases and
- * description are validated eagerly; the loaded definition is checked on load.
- */
 export function lazy<
   L extends () => PromiseLike<AnyCommand | { readonly default: AnyCommand }>,
-  const C extends LazyConfig = {},
+  const C extends LazyConfig = LazyConfig,
 >(loader: L, config?: C): Lazy<ResolvedCommand<L>, NoInfer<C>> {
   if (typeof loader !== "function") {
     throw new DefinitionError([
       error("invalid-lazy", "lazy() requires a loader function"),
     ]);
   }
-  const cfg = Object.freeze({ ...(config ?? {}) });
+  const cfg = Object.freeze({
+    ...(config ?? {}),
+    ...(config?.alias === undefined
+      ? {}
+      : { alias: Object.freeze([...toList(config.alias)]) }),
+  });
   const issues: Issue[] = [];
   if (cfg.description !== undefined && typeof cfg.description !== "string") {
     issues.push(
@@ -399,14 +436,16 @@ type ResolvedCommand<L extends () => PromiseLike<unknown>> =
     : never;
 
 /** Resolves a lazy command's definition, once. Rejects with `DefinitionError` if the module exports no command. */
-export function load<C extends AnyCommand>(entry: Lazy<C, any>): Promise<C> {
+export function load<C extends AnyCommand>(
+  entry: Lazy<C, LazyConfig>,
+): Promise<C> {
   const descriptor = (entry as AnyLazy)[lazyTag] as LazyDescriptor;
   descriptor.pending ??= Promise.resolve(descriptor.loader()).then((module) => {
     const candidate =
       isRecord(module) && commandTag in module
         ? module
         : isRecord(module)
-          ? module["default"]
+          ? module.default
           : undefined;
     if (!isRecord(candidate) || !(commandTag in candidate)) {
       throw new DefinitionError([
