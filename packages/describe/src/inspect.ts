@@ -183,7 +183,11 @@ function freezeAliases(
 ): readonly string[] {
   if (value === undefined) return EMPTY_STRING_ARRAY;
   if (typeof value === "string") return Object.freeze([value]);
-  return value.length === 0 ? EMPTY_STRING_ARRAY : Object.freeze([...value]);
+  return value.length === 0
+    ? EMPTY_STRING_ARRAY
+    : Object.isFrozen(value)
+      ? value
+      : Object.freeze([...value]);
 }
 
 function freezeDeprecated(value: unknown): Deprecated | undefined {
@@ -203,7 +207,7 @@ function member(
 ): ArgumentInfo | RestInfo | OptionLikeInfo {
   const m: MemberDescriptor = entry.member;
   const c = m.config;
-  const name: string = c.name ?? kebab(entry.key);
+  const name = entry.name;
   const description = c.description;
   const hidden = c.hidden === true;
   const group = c.group;
@@ -355,13 +359,15 @@ function describe(
     kind: "command",
     key,
     name: meta.name ?? (key === undefined ? undefined : kebab(key)),
-    ...requests,
+    help: requests.help,
+    version: requests.version,
+    versionFlag: requests.versionFlag,
     aliases: freezeAliases(meta.alias),
     defaultCommand: meta.defaultCommand,
     examples:
       meta.examples === undefined || meta.examples.length === 0
         ? EMPTY_STRING_ARRAY
-        : Object.freeze([...meta.examples]),
+        : meta.examples,
     parser,
     arguments: args === undefined ? EMPTY_ARGS : Object.freeze(args),
     options: options === undefined ? EMPTY_OPTIONS : Object.freeze(options),

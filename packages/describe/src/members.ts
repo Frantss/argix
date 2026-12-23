@@ -38,12 +38,14 @@ function freezeConfig<T extends object>(config: T | undefined): Readonly<T> {
   if (config === undefined) return EMPTY_CONFIG as Readonly<T>;
   const keys = Object.keys(config);
   const symbols = Object.getOwnPropertySymbols(config);
-  if (keys.length === 0 && symbols.length === 0) {
+  const kLen = keys.length;
+  const sLen = symbols.length;
+  if (kLen === 0 && sLen === 0) {
     return EMPTY_CONFIG as Readonly<T>;
   }
   const copy: Record<PropertyKey, unknown> = {};
   const src = config as Record<PropertyKey, unknown>;
-  for (let i = 0; i < keys.length; i++) {
+  for (let i = 0; i < kLen; i++) {
     const key = keys[i] as string;
     const value = src[key];
     copy[key] = Array.isArray(value)
@@ -52,7 +54,7 @@ function freezeConfig<T extends object>(config: T | undefined): Readonly<T> {
         ? Object.freeze({ ...value })
         : value;
   }
-  for (let i = 0; i < symbols.length; i++) {
+  for (let i = 0; i < sLen; i++) {
     const sym = symbols[i] as symbol;
     if (!Object.prototype.propertyIsEnumerable.call(config, sym)) continue;
     const value = src[sym];
@@ -80,12 +82,11 @@ function make(
       ]);
     }
   }
-  const frozen = freezeConfig(config);
   return Object.freeze({
     [memberTag]: Object.freeze({
       kind,
       schema,
-      config: frozen as MemberConfig,
+      config: freezeConfig(config) as MemberConfig,
     }),
   });
 }

@@ -29,9 +29,8 @@ function isRecord(value: unknown): value is Record<PropertyKey, unknown> {
   return typeof value === "object" && value !== null;
 }
 
-export function spellingsOf(key: string, member: MemberDescriptor): string[] {
+function spellingsOf(name: string, member: MemberDescriptor): string[] {
   const { config } = member;
-  const name: string = config.name ?? kebab(key);
   const aliases = config.alias;
   const out: string[] = [spell(name)];
   if (typeof aliases === "string") {
@@ -93,10 +92,7 @@ export function command<const M extends Members>(
   let restKeys: string[] | undefined;
   let hasChildren = false;
 
-  const ownSpellings = new Map<string, string>();
-  const subtreeKeys = new Map<string, string | readonly string[]>();
-  let ownOptionKeys: Set<string> | undefined;
-
+  const seen: Record<string, string> = Object.create(null);
   for (let i = 0; i < keys.length; i++) {
     const key = keys[i] as string;
     const value = source[key];
@@ -108,9 +104,9 @@ export function command<const M extends Members>(
     }
     if (memberTag in value) {
       const m = value[memberTag] as MemberDescriptor;
-      entries.push({ key, type: "member", member: m });
-      subtreeKeys.set(key, key);
       const { kind, config } = m;
+      const name: string = config.name ?? kebab(key);
+      entries.push({ key, name, type: "member", member: m });
       if (kind === "argument") {
         if (config.multiple === true) {
           if (lastVariadicArgKey !== undefined) {
@@ -142,27 +138,21 @@ export function command<const M extends Members>(
           pushInvalidName(key, config.name, issues);
         }
       } else {
-        // option, flag, count
-        if (hasChildren) {
-          if (ownOptionKeys === undefined) ownOptionKeys = new Set();
-          ownOptionKeys.add(key);
-        }
-        const name: string = config.name ?? kebab(key);
         if (!validName(name)) pushInvalidName(key, name, issues);
-        addSpelling(ownSpellings, spell(name), key, issues);
+        addRawSpelling(seen, name, key, issues);
         const alias = config.alias;
         if (typeof alias === "string") {
           if (!validName(alias)) pushInvalidName(key, alias, issues);
-          addSpelling(ownSpellings, spell(alias), key, issues);
+          addRawSpelling(seen, alias, key, issues);
         } else if (alias !== undefined) {
           for (let j = 0; j < alias.length; j++) {
             const a = alias[j] as string;
             if (!validName(a)) pushInvalidName(key, a, issues);
-            addSpelling(ownSpellings, spell(a), key, issues);
+            addRawSpelling(seen, a, key, issues);
           }
         }
         if (kind === "flag" && config.negatable === true) {
-          addSpelling(ownSpellings, `--no-${name}`, key, issues);
+          addRawSpelling(seen, `no-${name}`, key, issues);
         }
         if (config.env !== undefined) {
           if (typeof config.env !== "string" || config.env.length === 0) {
@@ -226,18 +216,24 @@ export function command<const M extends Members>(
     checkMeta(meta, parser, issues);
   }
 
-  let subtree: Map<string, string> = ownSpellings;
+  let index: Subtree | undefined;
   if (hasChildren) {
-    if (ownOptionKeys === undefined) ownOptionKeys = new Set();
+    const subtreeKeys = new Map<string, string | readonly string[]>();
+    const ownOptionKeys = new Set<string>();
+    const ownSpellings = new Map<string, string>();
+    for (const name in seen)
+      ownSpellings.set(spell(name), seen[name] as string);
     for (let i = 0; i < entries.length; i++) {
       const e = entries[i] as Entry;
-      if (
-        e.type === "member" &&
-        (e.member.kind === "option" ||
+      if (e.type === "member") {
+        subtreeKeys.set(e.key, e.key);
+        if (
+          e.member.kind === "option" ||
           e.member.kind === "flag" ||
-          e.member.kind === "count")
-      ) {
-        ownOptionKeys.add(e.key);
+          e.member.kind === "count"
+        ) {
+          ownOptionKeys.add(e.key);
+        }
       }
     }
     if (argCount > 0) {
@@ -258,7 +254,8 @@ export function command<const M extends Members>(
       );
     }
     const seenCmd = new Map<string, string>();
-    subtree = new Map(ownSpellings);
+    const subtree = new Map(ownSpellings);
+    index = { spellings: subtree, keys: subtreeKeys };
     for (let i = 0; i < entries.length; i++) {
       const entry = entries[i] as Entry;
       if (entry.type === "member") continue;
@@ -276,7 +273,8 @@ export function command<const M extends Members>(
       }
       if (entry.type === "command") {
         let hadSpellingCollision = false;
-        for (const [spelling, where] of entry.command.subtree) {
+        const child = subtreeOf(entry.command);
+        for (const [spelling, where] of child.spellings) {
           const ancestorKey = ownSpellings.get(spelling);
           if (ancestorKey !== undefined) {
             hadSpellingCollision = true;
@@ -291,7 +289,7 @@ export function command<const M extends Members>(
             subtree.set(spelling, `${entry.key} ${where}`.trim());
           }
         }
-        for (const [k, relPath] of entry.command.subtreeKeys) {
+        for (const [k, relPath] of child.keys) {
           if (ownOptionKeys.has(k) || k === "command") {
             if (!hadSpellingCollision) {
               const fullPath =
@@ -352,7 +350,7 @@ export function command<const M extends Members>(
         }
         const kind = entry.member.kind;
         if (kind !== "option" && kind !== "flag" && kind !== "count") continue;
-        for (const spelling of spellingsOf(entry.key, entry.member)) {
+        for (const spelling of spellingsOf(entry.name, entry.member)) {
           const takesValue = kind === "option";
           const previous = arities.get(spelling);
           if (previous !== undefined && previous !== takesValue) {
@@ -373,20 +371,20 @@ export function command<const M extends Members>(
     if (issues.length > 0) throw new DefinitionError(issues);
   }
 
-  return Object.freeze({
-    [commandTag]: Object.freeze({
-      entries: Object.freeze(entries),
-      meta,
-      parser,
-      help,
-      version,
-      extensions: extensionsOf(source),
-      subtree,
-      subtreeKeys,
-    } satisfies CommandDescriptor),
-  }) as unknown as Command<never, never>;
+  const descriptor = Object.freeze({
+    entries: Object.freeze(entries),
+    meta,
+    parser,
+    help,
+    version,
+    extensions: extensionsOf(source),
+  });
+  if (index) subtrees.set(descriptor, index);
+  return Object.freeze({ [commandTag]: descriptor }) as unknown as Command<
+    never,
+    never
+  >;
 }
-
 function pushInvalidName(key: string, name: unknown, issues: Issue[]): void {
   issues.push(
     error(
@@ -397,26 +395,50 @@ function pushInvalidName(key: string, name: unknown, issues: Issue[]): void {
   );
 }
 
-function addSpelling(
-  seen: Map<string, string>,
-  spelling: string,
+function addRawSpelling(
+  table: Record<string, string>,
+  name: string,
   key: string,
   issues: Issue[],
 ): void {
-  const other = seen.get(spelling);
+  const other = table[name];
   if (other !== undefined && other !== key) {
     issues.push(
       error(
         "duplicate-spelling",
-        `${spelling} is ambiguous: used by both "${other}" and "${key}"`,
+        `${spell(name)} is ambiguous: used by both "${other}" and "${key}"`,
         [key],
       ),
     );
   } else {
-    seen.set(spelling, key);
+    table[name] = key;
   }
 }
 
+interface Subtree {
+  spellings: Map<string, string>;
+  keys: Map<string, string | readonly string[]>;
+}
+
+const subtrees = new WeakMap<CommandDescriptor, Subtree>();
+
+function subtreeOf(descriptor: CommandDescriptor): Subtree {
+  const cached = subtrees.get(descriptor);
+  if (cached) return cached;
+  const spellings = new Map<string, string>();
+  const keys = new Map<string, string | readonly string[]>();
+  for (const entry of descriptor.entries) {
+    if (entry.type !== "member") continue;
+    keys.set(entry.key, entry.key);
+    if (entry.member.kind === "argument" || entry.member.kind === "rest")
+      continue;
+    for (const spelling of spellingsOf(entry.name, entry.member))
+      spellings.set(spelling, entry.key);
+  }
+  const subtree = { spellings, keys };
+  subtrees.set(descriptor, subtree);
+  return subtree;
+}
 function checkCmdName(
   seen: Map<string, string>,
   key: string,

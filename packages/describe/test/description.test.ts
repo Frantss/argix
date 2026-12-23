@@ -477,3 +477,48 @@ test("rejects ambiguous or malformed built-ins and invalid policies", () => {
     );
   }
 });
+
+test("reusing a leaf preserves alias, negation and output key collision checks", () => {
+  const leaf = command({
+    useCache: flag({ alias: ["🚀", "constructor"], negatable: true }),
+    file: argument(str),
+  });
+  const branch = command({ leaf });
+  expect(inspect(leaf).options[0]?.name).toBe("use-cache");
+  for (const name of ["🚀", "constructor", "no-use-cache"]) {
+    expect(
+      definitionIssues(() => loose({ global: flag({ name }), leaf })),
+    ).toEqual(["ancestor-collision"]);
+    expect(
+      definitionIssues(() => loose({ global: flag({ name }), branch })),
+    ).toEqual(["ancestor-collision"]);
+  }
+  expect(
+    definitionIssues(() =>
+      loose({ file: flag({ name: "global-file" }), branch }),
+    ),
+  ).toEqual(["ancestor-collision"]);
+});
+
+test("inspection shares immutable metadata without exposing mutable caller arrays", () => {
+  const alias = ["v"];
+  const examples = ["tool -v"];
+  const leaf = command({ ...meta({ examples }), verbose: flag({ alias }) });
+  alias.push("extra");
+  examples.length = 0;
+  const info = inspect(leaf);
+  expect(info.options[0]?.aliases).toEqual(["v"]);
+  expect(info.examples).toEqual(["tool -v"]);
+  for (const value of [
+    leaf,
+    info,
+    info.examples,
+    info.options,
+    info.options[0],
+    info.options[0]?.aliases,
+    info.help,
+    info.help?.aliases,
+  ]) {
+    expect(Object.isFrozen(value)).toBe(true);
+  }
+});

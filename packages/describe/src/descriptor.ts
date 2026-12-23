@@ -12,6 +12,7 @@ import type {
 export type Entry =
   | {
       readonly key: string;
+      readonly name: string;
       readonly type: "member";
       readonly member: MemberDescriptor;
     }
@@ -33,10 +34,6 @@ export interface CommandDescriptor {
   readonly help: HelpConfig | false | undefined;
   readonly version: VersionDeclaration | undefined;
   readonly extensions: Extensions;
-  /** Every option spelling declared in this scope or below, mapped to a printable location. */
-  readonly subtree: ReadonlyMap<string, string>;
-  /** Every member output key declared in this scope or below, mapped to its relative path (string for own key, array for nested). */
-  readonly subtreeKeys: ReadonlyMap<string, string | readonly string[]>;
 }
 
 export interface LazyDescriptor {
