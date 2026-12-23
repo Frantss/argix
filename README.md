@@ -76,6 +76,10 @@ const cli = command({
 
 After all value schemas succeed, the parser runs the selected commands' checks from root to leaf. A parent sees the command path relative to itself. Checks can be asynchronous. Throwing an error produces a validation issue at that command's path.
 
+## Standard Schema
+
+`schema(cli, options?)` from `@argix/parse` adapts a description to [Standard Schema V1](https://standardschema.dev/). Its input is a string array. On success it returns the typed command data. Use `parse` or `safeParse` when you also need warnings or input sources.
+
 ## Workspace development
 
 Bun manages workspace dependencies and scripts:

@@ -7,7 +7,7 @@ import {
   parser,
   validate,
 } from "@argix/describe";
-import { parse } from "@argix/parse";
+import { parse, schema } from "@argix/parse";
 
 export const cli = command({
   ...meta({ name: "consumer" }),
@@ -45,3 +45,5 @@ if (inferred.command !== "explicit-nested") {
 export const result = await parse(cli, ["explicit-nested", "--force"]);
 if (!result.data.force || result.sources.force !== "cli")
   throw new Error("Unexpected parse result");
+
+export const cliSchema = schema(cli);

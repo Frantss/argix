@@ -6,6 +6,7 @@ import {
   inspect,
   validate,
 } from "@argix/describe";
+import type { StandardSchemaV1 } from "@standard-schema/spec";
 import { bind } from "./bind.js";
 import { type ParseOptions, resolveValues, type Source } from "./values.js";
 
@@ -125,4 +126,30 @@ export async function safeParse<C extends AnyCommand>(
     if (!(error instanceof UsageError)) throw error;
     return { success: false, error, warnings: error.warnings };
   }
+}
+
+export function schema<C extends AnyCommand>(
+  cli: C,
+  options: ParseOptions = {},
+): StandardSchemaV1<readonly string[], InferOutput<C>> {
+  return {
+    "~standard": {
+      version: 1,
+      vendor: "argix",
+      async validate(value) {
+        if (
+          !Array.isArray(value) ||
+          !Array.from(value).every((token) => typeof token === "string")
+        ) {
+          return {
+            issues: [{ message: "Expected an array of command-line strings" }],
+          };
+        }
+        const result = await safeParse(cli, value, options);
+        return result.success
+          ? { value: result.data }
+          : { issues: result.error.issues };
+      },
+    },
+  };
 }
