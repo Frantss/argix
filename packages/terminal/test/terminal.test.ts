@@ -110,3 +110,27 @@ test("active progress clears on completion and abort", async () => {
   expect(term.stderr.text).toBe(final);
   expect(term.stdout.text).toBe("");
 });
+
+test("truecolor terminals use the site palette and respect theme overrides", () => {
+  const env = { COLORTERM: "truecolor" };
+  const term = terminal({ interactive: true, env });
+  term.info("preview");
+  term.success("ready");
+  expect(term.stderr.text).toContain("\x1b[38;2;255;153;89m");
+  expect(term.stderr.text).toContain("\x1b[38;2;184;217;150m");
+  const light = terminal({
+    interactive: true,
+    env: { COLORTERM: "24bit", COLORFGBG: "0;15" },
+    theme: { success: red },
+  });
+  light.info("preview");
+  light.success("ready");
+  expect(light.stderr.text).toContain("\x1b[38;2;164;58;0m");
+  expect(light.stderr.text).toContain("\x1b[31m");
+  const plain = terminal({ interactive: true, env: { ...env, NO_COLOR: "1" } });
+  plain.info("preview");
+  expect(plain.stderr.text).not.toContain("\x1b");
+  const basic = terminal({ interactive: true });
+  basic.info("preview");
+  expect(basic.stderr.text).toContain("\x1b[33m");
+});

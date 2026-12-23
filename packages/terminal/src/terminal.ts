@@ -8,7 +8,7 @@ import {
 } from "./prompts.js";
 import type { InteractionResult, PromptHost, Runtime } from "./runtime.js";
 import { bold, render, type Text, text, truncate } from "./text.js";
-import { defaultTheme, type Theme } from "./theme.js";
+import { type Theme, terminalTheme } from "./theme.js";
 
 export interface TerminalOptions extends Partial<Runtime> {
   readonly theme?: Partial<Theme>;
@@ -56,11 +56,11 @@ export function createTerminal(
     motion = true,
     ...overrides
   } = options;
-  const theme =
-    custom === undefined ? defaultTheme : { ...defaultTheme, ...custom };
   const runtime =
     Object.keys(overrides).length === 0 ? base : { ...base, ...overrides };
   const { stdout, stderr, stdin, env } = runtime;
+  const palette = terminalTheme(env);
+  const theme = custom === undefined ? palette : { ...palette, ...custom };
   const signal = runtime.signal ?? NEVER_ABORTED;
   const notDumb = env.TERM !== "dumb";
   const interactive =
