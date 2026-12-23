@@ -40,7 +40,6 @@ interface OptionBase extends Common {
   readonly metavar?: string;
 }
 
-/** `multiple: true` options cannot be bound to an environment variable. */
 export type OptionConfig = OptionBase &
   (
     | { readonly multiple?: false; readonly env?: string }
@@ -94,12 +93,27 @@ export interface LazyConfig extends Common {
 
 export type MemberKind = "argument" | "option" | "flag" | "count" | "rest";
 
-/** Internal runtime shape of a member; not part of the public surface. */
+export interface MemberConfig extends Extensions {
+  readonly name?: string;
+  readonly alias?: string | readonly string[];
+  readonly description?: string;
+  readonly metavar?: string;
+  readonly hidden?: boolean;
+  readonly group?: string;
+  readonly deprecated?: Deprecated;
+  readonly multiple?: boolean;
+  readonly env?: string;
+  readonly default?: boolean;
+  readonly negatable?: boolean;
+}
+
 export interface MemberDescriptor {
   readonly kind: MemberKind;
   readonly schema: StandardSchemaV1 | undefined;
-  readonly config: Readonly<Record<string, any>> & Extensions;
+  readonly config: Readonly<MemberConfig>;
 }
+
+export type Empty = Record<never, never>;
 
 export interface Member<K extends MemberKind, O, C> {
   readonly [memberTag]: MemberDescriptor;
@@ -115,21 +129,20 @@ export type Option<O, C = OptionConfig> = Member<"option", O, C>;
 export type Flag<C = FlagConfig> = Member<"flag", boolean, C>;
 export type Count<C = CountConfig> = Member<"count", number, C>;
 export type Rest = Member<"rest", readonly string[], RestConfig>;
-export type AnyMember = Member<MemberKind, any, any>;
+export type AnyMember = Member<MemberKind, unknown, unknown>;
 
-export interface Command<M = any> {
+export interface Command<M = unknown> {
   readonly [commandTag]: unknown;
   readonly [typesTag]?: { readonly members: M };
 }
-export type AnyCommand = Command<any>;
+export type AnyCommand = Command<unknown>;
 
 export interface Lazy<C extends AnyCommand = AnyCommand, Cfg = LazyConfig> {
   readonly [lazyTag]: unknown;
   readonly [typesTag]?: { readonly command: C; readonly config: Cfg };
 }
-export type AnyLazy = Lazy<any, any>;
+export type AnyLazy = Lazy<AnyCommand, unknown>;
 
-/** What may be spread or placed into `command({...})`. */
 export interface Members {
   readonly [key: string]: AnyMember | AnyCommand | AnyLazy;
   readonly [metaTag]?: MetaConfig;
@@ -139,7 +152,7 @@ export interface Members {
 
 // ---------------------------------------------------------------- inference
 
-type Simplify<T> = { [K in keyof T]: T[K] } & {};
+type Simplify<T> = { [K in keyof T]: T[K] };
 type StrKeys<M> = Extract<keyof M, string>;
 type Types<X> = X extends { readonly [typesTag]?: infer T }
   ? NonNullable<T>
@@ -165,7 +178,7 @@ type Inheritable<M> = { readonly [K in InheritableKeys<M>]: OutputOf<M[K]> };
 type MembersOf<C> =
   C extends Command<infer M>
     ? M
-    : C extends Lazy<infer L, any>
+    : C extends Lazy<infer L, unknown>
       ? MembersOf<L>
       : never;
 
@@ -192,7 +205,7 @@ type NeedsSep<C extends string, P extends string, R extends string> =
     : false;
 
 type ChildName<K, C> =
-  C extends Lazy<any, infer Cfg>
+  C extends Lazy<AnyCommand, infer Cfg>
     ? Cfg extends { readonly name: infer N extends string }
       ? N
       : Kebab<K & string>
@@ -205,7 +218,7 @@ type ChildName<K, C> =
 type Join<P extends string, N extends string> = P extends "" ? N : `${P} ${N}`;
 
 type Leaves<M, P extends string, Inh> = [ChildKeys<M>] extends [never]
-  ? { readonly command: P; readonly data: Simplify<Inh & Own<M>> }
+  ? Simplify<{ readonly command: P } & Inh & Own<M>>
   : {
       [K in ChildKeys<M>]: Leaves<
         MembersOf<M[K]>,
@@ -215,71 +228,111 @@ type Leaves<M, P extends string, Inh> = [ChildKeys<M>] extends [never]
     }[ChildKeys<M>];
 
 /**
- * A command without subcommands yields its values. A command with subcommands
- * yields a flat union of `{ command: "space separated path", data: values }`,
- * where data includes options inherited from ancestors.
+ * Without subcommands: the values object. With subcommands: a flat union of
+ * `{ command: "space separated path", ...inherited and own values }`.
  */
 export type InferOutput<C extends AnyCommand> = [
   ChildKeys<MembersOf<C>>,
 ] extends [never]
   ? Own<MembersOf<C>>
-  : Leaves<MembersOf<C>, "", {}>;
+  : Leaves<MembersOf<C>, "", unknown>;
 
-/** Union of runnable command paths of a command tree ("" for a leaf root). */
 export type CommandPath<C extends AnyCommand> = [
   ChildKeys<MembersOf<C>>,
 ] extends [never]
   ? ""
-  : PathOf<Leaves<MembersOf<C>, "", {}>>;
+  : PathOf<Leaves<MembersOf<C>, "", unknown>>;
 type PathOf<L> = L extends { readonly command: infer P extends string }
   ? P
   : never;
 
-// ---------------------------------------------------------- conflict checks
+type Literal<S extends string> = S extends unknown
+  ? Empty extends Record<S, 1>
+    ? never
+    : S
+  : never;
+
+type RawInput<S extends StandardSchemaV1, Raw> =
+  unknown extends StandardSchemaV1.InferInput<S>
+    ? unknown
+    : [Extract<StandardSchemaV1.InferInput<S>, Raw>] extends [never]
+      ? {
+          readonly "~input-error": "schema input is incompatible with the raw CLI value";
+        }
+      : unknown;
+
+export type ScalarSchema<S extends StandardSchemaV1> = S &
+  RawInput<S, string | undefined>;
+export type ListSchema<S extends StandardSchemaV1> = S &
+  RawInput<S, readonly string[] | undefined>;
 
 type Spell<S extends string> = S extends `${string}${infer R}`
   ? R extends ""
     ? `-${S}`
     : `--${S}`
   : never;
-type NameOf<K, C> = C extends { readonly name: infer N extends string }
-  ? N
+type NameOf<K, C> = "name" extends keyof C
+  ? C extends { readonly name: infer N extends string }
+    ? Literal<N>
+    : never
   : Kebab<K & string>;
 type AliasesOf<C> = C extends { readonly alias: infer A }
-  ? A extends string
-    ? A
-    : A extends readonly (infer E)[]
-      ? E & string
-      : never
+  ? Literal<
+      A extends string
+        ? A
+        : A extends readonly (infer E extends string)[]
+          ? E
+          : never
+    >
   : never;
 type Negation<K, C> = C extends { readonly negatable: true }
-  ? `no-${NameOf<K, C>}`
+  ? Literal<`no-${NameOf<K, C>}`>
   : never;
 type Spellings<K, X> =
   KindOf<X> extends "option" | "flag" | "count"
-    ? Spell<
-        | NameOf<K, ConfigOf<X>>
-        | AliasesOf<ConfigOf<X>>
-        | Negation<K, ConfigOf<X>>
-      >
+    ?
+        | Spell<NameOf<K, ConfigOf<X>>>
+        | Spell<AliasesOf<ConfigOf<X>>>
+        | Spell<Negation<K, ConfigOf<X>>>
     : never;
-type PairsOf<K, S> = S extends string
-  ? string extends S
-    ? never
-    : [K, S]
-  : never;
 type Pairs<M> = {
-  [K in StrKeys<M>]: PairsOf<K, Spellings<K, M[K]>>;
+  [K in StrKeys<M>]: Spellings<K, M[K]> extends infer S
+    ? S extends string
+      ? [K, S]
+      : never
+    : never;
 }[StrKeys<M>];
 type DupSpellings<M, P = Pairs<M>> = P extends [infer K, infer S]
-  ? [Exclude<Extract<Pairs<M>, [any, S]>, [K, S]>] extends [never]
+  ? [Exclude<Extract<Pairs<M>, [unknown, S]>, [K, S]>] extends [never]
     ? never
     : S
   : never;
 
-/** Resolves to `unknown` unless two members share an ambiguous spelling in one scope. */
-export type Check<M> = [DupSpellings<M>] extends [never]
+type DescendantKeys<M, Depth extends unknown[] = []> = Depth["length"] extends 8
+  ? never
+  :
+      | Literal<ValueKeys<M>>
+      | {
+          [K in ChildKeys<M>]: DescendantKeys<
+            MembersOf<M[K]>,
+            [...Depth, unknown]
+          >;
+        }[ChildKeys<M>];
+type FieldCollisions<M> =
+  | {
+      [K in ChildKeys<M>]: Extract<
+        Literal<InheritableKeys<M>>,
+        DescendantKeys<MembersOf<M[K]>>
+      >;
+    }[ChildKeys<M>]
+  | ([ChildKeys<M>] extends [never]
+      ? never
+      : Extract<"command", DescendantKeys<M>>);
+
+type Problems<M> =
+  | `ambiguous spelling ${DupSpellings<M> & string}`
+  | `output field "${FieldCollisions<M> & string}" is declared twice in one command path`;
+
+export type Check<M> = [Problems<M>] extends [never]
   ? unknown
-  : {
-      readonly "~definition-error": `ambiguous spelling ${DupSpellings<M> & string}`;
-    };
+  : { readonly "~definition-error": Problems<M> };
