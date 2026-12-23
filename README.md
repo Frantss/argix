@@ -15,7 +15,10 @@ const cli = command({
 });
 
 const description = inspect(cli);
-if (description.name !== "aegeus" || description.options[0]?.aliases[0] !== "q") {
+if (
+  description.name !== "aegeus" ||
+  description.options[0]?.aliases[0] !== "q"
+) {
   throw new Error("CLI description did not preserve its name and alias");
 }
 ```
