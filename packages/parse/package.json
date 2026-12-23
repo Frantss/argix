@@ -4,12 +4,12 @@
   "private": false,
   "repository": {
     "type": "git",
-    "url": "https://github.com/Frantss/argix.git",
+    "url": "https://source.tanstack.com/@frantss/argix.git",
     "directory": "packages/parse"
   },
-  "homepage": "https://github.com/Frantss/argix/tree/main/packages/parse",
+  "homepage": "https://source.tanstack.com/@frantss/argix/tree/main/packages/parse",
   "bugs": {
-    "url": "https://github.com/Frantss/argix/issues"
+    "url": "https://source.tanstack.com/@frantss/argix/issues"
   },
   "publishConfig": {
     "access": "public"
