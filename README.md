@@ -1,31 +1,34 @@
 # Argix
 
-Argix is a planned TypeScript ESM CLI toolkit. The project is starting with a CLI description library, followed by a parser and terminal helpers. Applications own command execution and effects. See the [project plan](PLAN.md) for scope, sequencing and open decisions.
+Argix is a TypeScript ESM CLI toolkit. The workspace currently contains `@argix/description`, which declares and inspects CLI structure. The parser consumes declarations; applications own command execution and effects. See the [project plan](PLAN.md) for scope and sequencing.
 
-## Development
+## Example
 
-Bun is used for workspace development. The intended workspace commands are:
-
-```sh
-bun install
-bun run lint
-bun run format
-bun run build
-```
-
-The workspace scripts are part of the planned setup; this repository does not yet provide an installable Argix package.
-
-## API sketch
-
-This shows the approved declaration shape, not runnable code from a published package:
+After building the workspace, `@argix/description` is available from the workspace. It is not published yet.
 
 ```ts
+import { command, flag, inspect, meta } from "@argix/description";
+
 const cli = command({
   ...meta({ name: "aegeus" }),
   quiet: flag({ alias: "q" }),
 });
 
 const description = inspect(cli);
+if (description.name !== "aegeus" || description.options[0]?.aliases[0] !== "q") {
+  throw new Error("CLI description did not preserve its name and alias");
+}
 ```
 
-The parser will consume declarations such as these. Applications remain responsible for what their commands do.
+## Workspace development
+
+Bun manages workspace dependencies and scripts:
+
+```sh
+bun install --frozen-lockfile
+bun run lint
+bun run format
+bun run typecheck
+bun run test
+bun run build
+```
