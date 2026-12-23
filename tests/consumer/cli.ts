@@ -5,6 +5,7 @@ import {
   inspect,
   meta,
   parser,
+  validate,
 } from "@argix/describe";
 import { parse } from "@argix/parse";
 
@@ -12,6 +13,10 @@ export const cli = command({
   ...meta({ name: "consumer" }),
   ...parser({ shortGroups: false }),
   verbose: flag(),
+  [validate](data) {
+    const forced: boolean = data.force;
+    if (data.verbose && forced) throw new Error("Unexpected combined flags");
+  },
   nested: command({
     ...meta({ name: "explicit-nested" }),
     ...parser({ duplicates: "reject" }),

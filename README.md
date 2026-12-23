@@ -55,6 +55,27 @@ Commands resolve to their canonical space-separated path in `data.command`. For 
 
 Unknown option tokens are ignored. Use `--` to end option parsing. A `rest()` member captures all remaining tokens verbatim; otherwise they count as positional arguments. `parse()` throws `UsageError` for invalid input. `safeParse()` returns a discriminated result with `success` and either `data` and `sources` or `error`. Both paths expose `warnings`.
 
+## Cross-field validation
+
+Import the `validate` symbol from `@argix/describe` to check values together. The symbol lets you use `validate` as an ordinary option name as well.
+
+```ts
+import { command, flag, option, validate } from "@argix/describe";
+import * as v from "valibot";
+
+const cli = command({
+  database: option(v.optional(v.string())),
+  noCache: flag(),
+  [validate]({ database, noCache }) {
+    if (database !== undefined && noCache) {
+      throw new Error("--database conflicts with --no-cache");
+    }
+  },
+});
+```
+
+After all value schemas succeed, the parser runs the selected commands' checks from root to leaf. A parent sees the command path relative to itself. Checks can be asynchronous. Throwing an error produces a validation issue at that command's path.
+
 ## Workspace development
 
 Bun manages workspace dependencies and scripts:

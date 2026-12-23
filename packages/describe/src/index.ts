@@ -1,4 +1,4 @@
-export { command, lazy, load } from "./command.js";
+export { command, lazy, load, validate } from "./command.js";
 export type {
   ArgumentInfo,
   CommandInfo,

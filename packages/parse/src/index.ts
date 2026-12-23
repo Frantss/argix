@@ -4,6 +4,7 @@ import {
   type InferOutput,
   type Issue,
   inspect,
+  validate,
 } from "@argix/describe";
 import { bind } from "./bind.js";
 import { type ParseOptions, resolveValues, type Source } from "./values.js";
@@ -82,6 +83,29 @@ export async function parse<C extends AnyCommand>(
       deprecated(warnings, member.deprecated, [...path, member.key]);
   }
   if (values.issues.length) throw new UsageError(values.issues, warnings);
+  for (const [depth, scope] of scopes.entries()) {
+    const check = scope.extensions[validate];
+    if (typeof check !== "function") continue;
+    const local =
+      depth < path.length
+        ? { ...values.data, command: path.slice(depth).join(" ") }
+        : { ...values.data };
+    try {
+      await check(local);
+    } catch (error) {
+      throw new UsageError(
+        [
+          {
+            code: "validation",
+            severity: "error",
+            message: error instanceof Error ? error.message : String(error),
+            path: path.slice(0, depth),
+          },
+        ],
+        warnings,
+      );
+    }
+  }
   if (path.length) values.data.command = path.join(" ");
   return {
     data: values.data as InferOutput<C>,

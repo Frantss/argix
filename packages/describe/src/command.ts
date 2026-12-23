@@ -13,6 +13,7 @@ import type {
   AnyCommand,
   Check,
   Command,
+  InferOutput,
   Lazy,
   LazyConfig,
   MemberDescriptor,
@@ -42,8 +43,14 @@ export function commandNames(
   return [cfg.name ?? kebab(key), ...toList(cfg.alias)];
 }
 
+export const validate: unique symbol = Symbol("argix.validate");
+
 export function command<const M extends Members>(
-  members: M & Check<M>,
+  members: { [K in keyof M]: M[K] } & Check<M> & {
+      readonly [validate]?: (
+        data: InferOutput<Command<M>>,
+      ) => void | Promise<void>;
+    },
 ): Command<
   { [K in keyof M as K extends string ? K : never]: M[K] },
   M[typeof metaTag]
