@@ -1,11 +1,20 @@
 import { expect, expectTypeOf, test } from "bun:test";
-import { command, flag, meta, option } from "@argix/describe";
+import {
+  command,
+  flag,
+  help as helpBuiltin,
+  meta,
+  option,
+  version as versionBuiltin,
+} from "@argix/describe";
 import { terminal } from "@argix/terminal/memory";
 import * as v from "valibot";
 import { run } from "../src/index.js";
 
 const cli = command({
-  ...meta({ name: "forge", version: "1.2" }),
+  ...meta({ name: "forge" }),
+  ...helpBuiltin(),
+  ...versionBuiltin("1.2"),
   quiet: flag({ deprecated: { replacement: "silent" } }),
   serve: command({
     port: option(v.pipe(v.string(), v.toNumber()), {
@@ -180,5 +189,30 @@ test("help depth is relative to the selected command", async () => {
     expect(term.stdout.text).toContain(shown);
     expect(term.stdout.text).not.toContain(hidden);
     expect(term.stdout.text).not.toContain("leak");
+  }
+});
+
+test("version uses the selected command's effective declaration", async () => {
+  const cli = command({
+    ...meta({ name: "tool" }),
+    ...versionBuiltin("1"),
+    first: command({}),
+    second: command({ ...versionBuiltin("2", { alias: "v" }) }),
+  });
+  for (const [argv, value] of [
+    [["first", "-V"], "1"],
+    [["second", "-v"], "2"],
+  ] as const) {
+    const term = terminal({ argv });
+    expect(
+      await run({
+        cli,
+        terminal: term,
+        execute() {
+          throw new Error("Unexpected execution");
+        },
+      }),
+    ).toBe(0);
+    expect(term.stdout.text.trim()).toBe("tool " + value);
   }
 });

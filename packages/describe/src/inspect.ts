@@ -2,14 +2,17 @@ import type { StandardSchemaV1 } from "@standard-schema/spec";
 import { loadDescriptor } from "./command.js";
 import type { CommandDescriptor, Entry, LazyDescriptor } from "./descriptor.js";
 import { EMPTY_EXTENSIONS, extensionsOf } from "./extensions.js";
-import { EMPTY_STRING_ARRAY, kebab } from "./naming.js";
+import { DefinitionError, error } from "./issue.js";
+import { EMPTY_STRING_ARRAY, kebab, spell } from "./naming.js";
 import { commandTag } from "./symbols.js";
 import type {
   AnyCommand,
   Deprecated,
   Extensions,
+  HelpConfig,
   MemberDescriptor,
   ParserPolicy,
+  VersionConfig,
 } from "./types.js";
 
 interface Presentation {
@@ -78,11 +81,19 @@ export interface LazyInfo extends Presentation {
   readonly aliases: readonly string[];
 }
 
+export interface BuiltinInfo {
+  readonly aliases: readonly string[];
+  readonly description: string;
+  readonly hidden: boolean;
+}
+
 export interface CommandInfo extends Presentation {
   readonly kind: "command";
   readonly key: string | undefined;
   readonly name: string | undefined;
   readonly version: string | undefined;
+  readonly help: BuiltinInfo | undefined;
+  readonly versionFlag: BuiltinInfo | undefined;
   readonly aliases: readonly string[];
   readonly defaultCommand: string | undefined;
   readonly examples: readonly string[];
@@ -103,10 +114,48 @@ const EMPTY_ARGS: readonly ArgumentInfo[] = Object.freeze([]);
 const EMPTY_OPTIONS: readonly OptionLikeInfo[] = Object.freeze([]);
 const EMPTY_COMMANDS: readonly (CommandInfo | LazyInfo)[] = Object.freeze([]);
 
+type Requests = Pick<CommandInfo, "help" | "version" | "versionFlag">;
+const defaultRequests: Requests = {
+  help: builtin({}, "h"),
+  version: undefined,
+  versionFlag: undefined,
+};
+
+function requestsFor(
+  descriptor: CommandDescriptor,
+  inherited: Requests,
+): Requests {
+  if (descriptor.help === undefined && descriptor.version === undefined)
+    return inherited;
+  const help =
+    descriptor.help === undefined
+      ? inherited.help
+      : builtin(descriptor.help, "h");
+  const versionFlag = descriptor.version
+    ? builtin(descriptor.version.config, "V")
+    : inherited.versionFlag;
+  if (help && versionFlag) {
+    const names = new Set(["help", ...help.aliases]);
+    for (const alias of ["version", ...versionFlag.aliases]) {
+      if (names.has(alias))
+        throw new DefinitionError([
+          error(
+            "duplicate-spelling",
+            `Help and version both use ${spell(alias)}`,
+          ),
+        ]);
+    }
+  }
+  return {
+    help,
+    version: descriptor.version?.value ?? inherited.version,
+    versionFlag,
+  };
+}
 const cache = new WeakMap<object, CommandInfo>();
 const lazySources = new WeakMap<
   LazyInfo,
-  { descriptor: LazyDescriptor; parser: ParserPolicy }
+  { descriptor: LazyDescriptor; parser: ParserPolicy; requests: Requests }
 >();
 const resolved = new WeakMap<
   LazyDescriptor,
@@ -239,7 +288,9 @@ function describe(
   descriptor: CommandDescriptor,
   key: string | undefined,
   inherited: ParserPolicy,
+  inheritedRequests: Requests = defaultRequests,
 ): CommandInfo {
+  const requests = requestsFor(descriptor, inheritedRequests);
   const meta = descriptor.meta;
   const dp = descriptor.parser;
   const parser: ParserPolicy =
@@ -274,10 +325,10 @@ function describe(
       }
     } else if (entry.type === "command") {
       if (commands === undefined) commands = [];
-      commands.push(describe(entry.command, entry.key, parser));
+      commands.push(describe(entry.command, entry.key, parser, requests));
     } else {
       const info = lazyInfo(entry.key, entry.lazy);
-      lazySources.set(info, { descriptor: entry.lazy, parser });
+      lazySources.set(info, { descriptor: entry.lazy, parser, requests });
       if (commands === undefined) commands = [];
       commands.push(info);
     }
@@ -295,7 +346,7 @@ function describe(
     kind: "command",
     key,
     name: meta.name ?? (key === undefined ? undefined : kebab(key)),
-    version: meta.version,
+    ...requests,
     aliases: freezeAliases(meta.alias),
     defaultCommand: meta.defaultCommand,
     examples:
@@ -312,6 +363,19 @@ function describe(
     group: meta.group,
     deprecated: freezeDeprecated(meta.deprecated),
     extensions,
+  });
+}
+
+function builtin(
+  config: HelpConfig | VersionConfig | false,
+  fallback: string,
+): BuiltinInfo | undefined {
+  if (config === false) return undefined;
+  return Object.freeze({
+    aliases: freezeAliases(config.alias ?? fallback),
+    description:
+      config.description ?? (fallback === "h" ? "Show help" : "Show version"),
+    hidden: config.hidden === true,
   });
 }
 
@@ -338,14 +402,19 @@ export function resolveCommand(entry: LazyInfo): Promise<CommandInfo> {
     );
   const instances =
     resolved.get(source.descriptor) ?? new Map<string, Promise<CommandInfo>>();
-  const key = JSON.stringify([entry.key, source.parser]);
+  const key = JSON.stringify([entry.key, source.parser, source.requests]);
   const cached = instances.get(key);
   if (cached !== undefined) return cached;
   const pending = loadDescriptor(source.descriptor).then((command) => {
     const descriptor = (command as unknown as Record<symbol, unknown>)[
       commandTag
     ] as CommandDescriptor;
-    const loaded = describe(descriptor, entry.key, source.parser);
+    const loaded = describe(
+      descriptor,
+      entry.key,
+      source.parser,
+      source.requests,
+    );
     const config = source.descriptor.config;
     return Object.freeze({
       ...loaded,

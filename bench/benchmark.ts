@@ -8,6 +8,7 @@ import {
   option,
   rest,
   validate,
+  version,
 } from "@argix/describe";
 import { parse, parseRequest } from "@argix/parse";
 import { help, run } from "@argix/runner";
@@ -148,9 +149,9 @@ function buildRealisticCli() {
   });
 
   return command({
+    ...version("2.4.0"),
     ...meta({
       name: "argix-cli",
-      version: "2.4.0",
       description: "Realistic multi-command CLI for benchmarking Argix.",
       defaultCommand: "status",
       examples: [
@@ -184,7 +185,8 @@ function buildRealisticCli() {
 
 function buildSimpleCli() {
   return command({
-    ...meta({ name: "simple", version: "1.0.0" }),
+    ...meta({ name: "simple" }),
+    ...version("1.0.0"),
     port: option(optIntSchema(3000), { alias: "p", env: "PORT" }),
     host: option(optStrSchema("127.0.0.1"), { alias: "H", env: "HOST" }),
     verbose: count({ alias: "v" }),
@@ -203,7 +205,8 @@ function buildValibotCli() {
     v.maxValue(65535),
   );
   return command({
-    ...meta({ name: "valibot-cli", version: "1.0.0" }),
+    ...meta({ name: "valibot-cli" }),
+    ...version("1.0.0"),
     port: option(v.optional(port, "3000"), { alias: "p", env: "PORT" }),
     host: option(v.optional(v.string(), "127.0.0.1"), { alias: "H" }),
     verbose: count({ alias: "v" }),
@@ -230,7 +233,8 @@ function buildLargeCli() {
     });
   }
   return command({
-    ...meta({ name: "large-cli", version: "1.0.0" }),
+    ...meta({ name: "large-cli" }),
+    ...version("1.0.0"),
     ...members,
   });
 }

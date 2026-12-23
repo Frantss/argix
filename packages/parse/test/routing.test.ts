@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { command, flag, meta, rest } from "@argix/describe";
+import { command, flag, meta, rest, version } from "@argix/describe";
 
 import { parseRequest } from "../src/index.js";
 
@@ -34,7 +34,8 @@ TailIsLiteral == mode = "tail" => Len(argv) > Len(tail) /\ argv[Len(argv)-Len(ta
 
 test("request routing agrees with the TLA+ model through four tokens", async () => {
   const cli = command({
-    ...meta({ version: "1", defaultCommand: "run" }),
+    ...version("1"),
+    ...meta({ defaultCommand: "run" }),
     quiet: flag({ alias: "q" }),
     run: command({ ...meta({ alias: "r" }), tail: rest() }),
   });
@@ -46,7 +47,7 @@ test("request routing agrees with the TLA+ model through four tokens", async () 
       mode === "help"
         ? { kind: "help", path: child ? ["run"] : [] }
         : mode === "version"
-          ? { kind: "version" }
+          ? { kind: "version", version: "1" }
           : {
               kind: "data",
               data: { command: "run", quiet, tail: sequence(tail) },

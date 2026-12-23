@@ -1,4 +1,4 @@
-import { command, flag, meta } from "@argix/describe";
+import { command, flag, meta, version } from "@argix/describe";
 import { run } from "@argix/runner";
 import { terminal as bun } from "@argix/terminal/bun";
 import { terminal as deno } from "@argix/terminal/deno";
@@ -6,7 +6,8 @@ import { terminal as memory } from "@argix/terminal/memory";
 import { terminal as node } from "@argix/terminal/node";
 
 const cli = command({
-  ...meta({ name: "check", version: "1.0" }),
+  ...meta({ name: "check" }),
+  ...version("1.0", { alias: "v" }),
   print: flag(),
 });
 const test = memory({ keys: ["\x1b[B", "\r"] });

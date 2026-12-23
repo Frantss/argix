@@ -1,17 +1,23 @@
 import {
   command,
   flag,
+  help,
   type InferOutput,
   inspect,
   meta,
   parser,
   validate,
+  version,
 } from "@argix/describe";
 import { parse, schema } from "@argix/parse";
 
 export const cli = command({
   ...meta({ name: "consumer" }),
-  ...parser({ shortGroups: false }),
+  ...help({ alias: "?" }),
+  ...version("2.0", { alias: "v" }),
+  ...parser({
+    shortGroups: false,
+  }),
   verbose: flag(),
   [validate](data) {
     const forced: boolean = data.force;

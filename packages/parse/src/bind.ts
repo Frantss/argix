@@ -9,12 +9,11 @@ import {
 } from "@argix/describe";
 import {
   buildTables,
-  helpFlag,
   isNegativeNumber,
   isValueToken,
+  requestsOf,
   type ScannerTables,
   scanWithTables,
-  versionFlag,
 } from "./tokens.js";
 import type { Binding } from "./values.js";
 
@@ -39,8 +38,7 @@ export interface CompiledScope {
   readonly validators: readonly ValidatorEntry[];
   readonly children: WeakMap<CommandInfo, CompiledScope>;
   tablesNone: ScannerTables | undefined;
-  tablesHelp: ScannerTables | undefined;
-  tablesHelpVer: ScannerTables | undefined;
+  tablesRequests: ScannerTables | undefined;
   defaultOwnTables: ScannerTables | undefined;
 }
 
@@ -117,8 +115,7 @@ function compileScope(
     validators,
     children: new WeakMap(),
     tablesNone: undefined,
-    tablesHelp: undefined,
-    tablesHelpVer: undefined,
+    tablesRequests: undefined,
     defaultOwnTables: undefined,
   };
 }
@@ -144,26 +141,20 @@ function getChildCompiled(
   return compiled;
 }
 
-function getTables(
-  compiled: CompiledScope,
-  requests: boolean | undefined,
-): ScannerTables {
-  if (requests === undefined) {
+function getTables(compiled: CompiledScope, requests: boolean): ScannerTables {
+  if (!requests) {
     if (compiled.tablesNone === undefined) {
       compiled.tablesNone = buildTables(compiled.options, undefined);
     }
     return compiled.tablesNone;
   }
-  if (requests) {
-    if (compiled.tablesHelpVer === undefined) {
-      compiled.tablesHelpVer = buildTables(compiled.options, true);
-    }
-    return compiled.tablesHelpVer;
+  if (compiled.tablesRequests === undefined) {
+    compiled.tablesRequests = buildTables(
+      compiled.options,
+      requestsOf(compiled.scope),
+    );
   }
-  if (compiled.tablesHelp === undefined) {
-    compiled.tablesHelp = buildTables(compiled.options, false);
-  }
-  return compiled.tablesHelp;
+  return compiled.tablesRequests;
 }
 
 function getDefaultOwnTables(
@@ -239,10 +230,10 @@ function select(
   compiled: CompiledScope,
   argv: readonly string[],
   offset: number,
-  version: boolean | undefined,
+  requests: boolean,
 ) {
   const { scope, fallback, commandMap } = compiled;
-  const tables = getTables(compiled, version);
+  const tables = getTables(compiled, requests);
   const policy = scope.parser;
   const defaultTables = getDefaultOwnTables(compiled);
   const defaultPolicy =
@@ -319,11 +310,11 @@ function bindRange(
   end: number,
   cliValues: unknown[],
   issues: Issue[],
-  version: boolean | undefined,
+  requests: boolean,
   collectWords: boolean,
 ): { words: string[] | undefined; request?: "help" | "version" } {
-  const tables = getTables(compiled, version);
-  const { longs, shorts, negations, hasRequests } = tables;
+  const tables = getTables(compiled, requests);
+  const { longs, shorts, negations, help, version } = tables;
   const policy = compiled.scope.parser;
   const rejectDuplicates = policy.duplicates === "reject";
   const memberIndex = compiled.memberIndex;
@@ -380,9 +371,9 @@ function bindRange(
           );
           break;
         }
-        if (hasRequests) {
-          if (option === helpFlag) return { words, request: "help" };
-          if (option === versionFlag) return { words, request: "version" };
+        {
+          if (option === help) return { words, request: "help" };
+          if (option === version) return { words, request: "version" };
         }
         applyOption(
           option,
@@ -478,7 +469,7 @@ function ensureCliValuesSize(cliValues: unknown[], size: number): void {
 export function bind(
   root: CommandInfo,
   argv: readonly string[],
-  requests?: boolean,
+  requests = false,
 ): BindResult | Promise<BindResult> {
   const issues: Issue[] = [];
   const compiled = getRootCompiled(root);
@@ -506,7 +497,7 @@ function bindTree(
   offset: number,
   cliValues: unknown[],
   issues: Issue[],
-  requests: boolean | undefined,
+  requests: boolean,
   pendingDefaults: Set<CommandInfo> | undefined,
   deferred: boolean,
 ): BindResult | Promise<BindResult> {
@@ -577,7 +568,7 @@ function finishLeaf(
   offset: number,
   cliValues: unknown[],
   issues: Issue[],
-  requests: boolean | undefined,
+  requests: boolean,
 ): BindResult {
   const bound = bindRange(
     compiled,

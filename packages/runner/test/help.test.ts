@@ -4,10 +4,12 @@ import {
   command,
   count,
   flag,
+  help as helpBuiltin,
   lazy,
   meta,
   option,
   rest,
+  version as versionBuiltin,
 } from "@argix/describe";
 import { render } from "@argix/terminal";
 import * as v from "valibot";
@@ -47,11 +49,12 @@ const remote = command({
 const cli = command({
   ...meta({
     name: "tool",
-    version: "1.2.3",
     description: "A tool",
     defaultCommand: "build",
     examples: ["tool build src", "tool -vv"],
   }),
+  ...helpBuiltin(),
+  ...versionBuiltin("1.2.3"),
   verbose: count({ alias: "v", description: "More output" }),
   color: flag({ negatable: true, default: true, description: "Colorize" }),
   tag: option(v.array(str), {
@@ -145,9 +148,26 @@ describe("help", () => {
     expect(loaded).toBe(false);
   });
 
+  test("uses builtin descriptions, aliases and hidden state", async () => {
+    const configured = command({
+      ...meta({ name: "x" }),
+      ...helpBuiltin({
+        alias: ["h", "?"],
+        description: "Read this",
+        hidden: true,
+      }),
+      ...versionBuiltin("1", { alias: "V", description: "Print release" }),
+    });
+    const out = plain(await help(configured));
+    expect(out).not.toContain("--help");
+    expect(out).toContain("-V, --version Print release");
+  });
+
   test("omits shadowed built-in spellings", async () => {
     const shadow = command({
-      ...meta({ name: "x", version: "1" }),
+      ...meta({ name: "x" }),
+      ...helpBuiltin(),
+      ...versionBuiltin("1"),
       host: option(str, { alias: "h", required: true }),
     });
     const out = plain(await help(shadow));
@@ -157,7 +177,7 @@ describe("help", () => {
   });
 
   test("omits version builtin without version", async () => {
-    const bare = command({ ...meta({ name: "x" }) });
+    const bare = command({ ...meta({ name: "x" }), ...helpBuiltin() });
     expect(plain(await help(bare))).not.toContain("--version");
   });
 

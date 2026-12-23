@@ -1,6 +1,13 @@
 import type { StandardSchemaV1 } from "@standard-schema/spec";
 import { DefinitionError, error } from "./issue.js";
-import { memberTag, metaTag, parserTag } from "./symbols.js";
+import { toList, validName } from "./naming.js";
+import {
+  helpTag,
+  memberTag,
+  metaTag,
+  parserTag,
+  versionTag,
+} from "./symbols.js";
 import type {
   Argument,
   ArgumentConfig,
@@ -8,6 +15,7 @@ import type {
   CountConfig,
   Flag,
   FlagConfig,
+  HelpConfig,
   ListSchema,
   MemberConfig,
   MemberKind,
@@ -18,6 +26,8 @@ import type {
   Rest,
   RestConfig,
   ScalarSchema,
+  VersionConfig,
+  VersionDeclaration,
 } from "./types.js";
 
 type Infer<S extends StandardSchemaV1> = StandardSchemaV1.InferOutput<S>;
@@ -124,7 +134,7 @@ export function rest(config?: RestConfig): Rest {
 }
 
 export function meta<const T extends MetaConfig>(
-  config: T,
+  config: T & Record<Exclude<keyof T, keyof MetaConfig>, never>,
 ): { readonly [metaTag]: T } {
   return Object.freeze({ [metaTag]: freezeConfig(config) as T });
 }
@@ -133,4 +143,31 @@ export function parser<const T extends ParserConfig>(
   config: T,
 ): { readonly [parserTag]: T } {
   return Object.freeze({ [parserTag]: freezeConfig(config) as T });
+}
+
+function requestConfig(config: HelpConfig): HelpConfig {
+  if (!toList(config.alias).every(validName))
+    throw new DefinitionError([error("invalid-name", "Invalid request alias")]);
+  return freezeConfig(config);
+}
+
+export function help(config: HelpConfig | false = {}): {
+  readonly [helpTag]: HelpConfig | false;
+} {
+  return Object.freeze({
+    [helpTag]: config === false ? false : requestConfig(config),
+  });
+}
+
+export function version(
+  value: string,
+  config: VersionConfig = {},
+): { readonly [versionTag]: VersionDeclaration } {
+  if (typeof value !== "string" || !value.trim())
+    throw new DefinitionError([
+      error("invalid-version", "version() requires a non-empty string"),
+    ]);
+  return Object.freeze({
+    [versionTag]: Object.freeze({ value, config: requestConfig(config) }),
+  });
 }

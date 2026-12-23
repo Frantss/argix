@@ -25,7 +25,7 @@ export interface ParseResult<T> {
 
 export type Request<T> =
   | { readonly kind: "help"; readonly path: readonly string[] }
-  | { readonly kind: "version" }
+  | { readonly kind: "version"; readonly version: string }
   | ({ readonly kind: "data" } & ParseResult<T>);
 
 export type SafeParseResult<T> =
@@ -259,7 +259,8 @@ function finishRequest<C extends AnyCommand>(
   bound: BindResult,
   options: ParseOptions,
 ): Request<InferOutput<C>> | Promise<Request<InferOutput<C>>> {
-  if (bound.request === "version") return { kind: "version" };
+  if (bound.request === "version")
+    return { kind: "version", version: bound.compiled.scope.version as string };
   if (bound.request === "help") {
     return {
       kind: "help",
@@ -280,7 +281,7 @@ export function parseRequest<C extends AnyCommand>(
 ): Promise<Request<InferOutput<C>>> {
   try {
     const root = inspect(cli);
-    const bound = bind(root, argv, root.version !== undefined);
+    const bound = bind(root, argv, true);
     if (isPromiseLike<BindResult>(bound)) {
       return bound.then((b) => finishRequest<C>(b, options));
     }

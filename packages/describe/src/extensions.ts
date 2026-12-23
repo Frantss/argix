@@ -1,10 +1,12 @@
 import {
   commandTag,
+  helpTag,
   lazyTag,
   memberTag,
   metaTag,
   parserTag,
   typesTag,
+  versionTag,
 } from "./symbols.js";
 import type { Extensions } from "./types.js";
 
@@ -24,6 +26,8 @@ export function extensionsOf(source: object): Extensions {
       key === memberTag ||
       key === metaTag ||
       key === parserTag ||
+      key === helpTag ||
+      key === versionTag ||
       key === typesTag
     ) {
       continue;

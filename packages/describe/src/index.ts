@@ -1,6 +1,7 @@
 export { command, lazy, load, validate } from "./command.js";
 export type {
   ArgumentInfo,
+  BuiltinInfo,
   CommandInfo,
   CountInfo,
   FlagInfo,
@@ -16,10 +17,12 @@ export {
   argument,
   count,
   flag,
+  help,
   meta,
   option,
   parser,
   rest,
+  version,
 } from "./members.js";
 export type {
   AnyCommand,
@@ -34,6 +37,7 @@ export type {
   Extensions,
   Flag,
   FlagConfig,
+  HelpConfig,
   InferOutput,
   Lazy,
   LazyConfig,
@@ -44,4 +48,5 @@ export type {
   ParserPolicy,
   Rest,
   RestConfig,
+  VersionConfig,
 } from "./types.js";

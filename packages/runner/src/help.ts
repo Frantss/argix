@@ -1,6 +1,7 @@
 import {
   type AnyCommand,
   type ArgumentInfo,
+  type BuiltinInfo,
   type CommandInfo,
   type Deprecated,
   type Issue,
@@ -367,26 +368,18 @@ function renderHelp(
   }
 
   const availableBuiltins: { spellings: string[]; description: string }[] = [];
-  const helpSpellings: string[] = [];
-  if (!taken.has("-h")) helpSpellings.push("-h");
-  if (!taken.has("--help")) helpSpellings.push("--help");
-  if (helpSpellings.length > 0) {
-    availableBuiltins.push({
-      spellings: helpSpellings,
-      description: "Show help",
-    });
-  }
-  if (root.version !== undefined) {
-    const verSpellings: string[] = [];
-    if (!taken.has("-V")) verSpellings.push("-V");
-    if (!taken.has("--version")) verSpellings.push("--version");
-    if (verSpellings.length > 0) {
+  const addBuiltin = (name: string, builtin: BuiltinInfo | undefined) => {
+    if (builtin === undefined || builtin.hidden) return;
+    const spellings = [name, ...builtin.aliases].map(spell);
+    const visible = spellings.filter((spelling) => !taken.has(spelling));
+    if (visible.length > 0)
       availableBuiltins.push({
-        spellings: verSpellings,
-        description: "Show version",
+        spellings: visible,
+        description: builtin.description,
       });
-    }
-  }
+  };
+  addBuiltin("help", info.help);
+  addBuiltin("version", info.versionFlag);
 
   let pad = false;
   for (let i = 0; i < info.options.length && !pad; i++) {
@@ -611,10 +604,10 @@ export function help(
   }
 }
 
-export function version(cli: AnyCommand): Text {
+export function version(cli: AnyCommand, value = inspect(cli).version): Text {
   const info = inspect(cli);
   const name = info.name ?? "cli";
-  return text(info.version === undefined ? name : `${name} ${info.version}`);
+  return text(value === undefined ? name : `${name} ${value}`);
 }
 
 export function diagnostic(issue: Issue, theme: Theme = defaultTheme): Text {

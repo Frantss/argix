@@ -4,10 +4,12 @@ import { DefinitionError, error, type Issue } from "./issue.js";
 import { kebab, spell, toList, validName } from "./naming.js";
 import {
   commandTag,
+  helpTag,
   lazyTag,
   memberTag,
   metaTag,
   parserTag,
+  versionTag,
 } from "./symbols.js";
 import type {
   AnyCommand,
@@ -77,6 +79,8 @@ export function command<const M extends Members>(
   const parser = (
     isRecord(source[parserTag]) ? source[parserTag] : EMPTY_PARSER
   ) as CommandDescriptor["parser"];
+  const help = source[helpTag] as CommandDescriptor["help"];
+  const version = source[versionTag] as CommandDescriptor["version"];
 
   const keys = Object.keys(source);
   const entries: Entry[] = [];
@@ -342,6 +346,8 @@ export function command<const M extends Members>(
       entries: Object.freeze(entries),
       meta,
       parser,
+      help,
+      version,
       extensions: extensionsOf(source),
       subtree,
       subtreeKeys,
@@ -411,16 +417,6 @@ function checkMeta(
   ) {
     issues.push(
       error("invalid-meta", "meta name must be a non-empty string", ["name"]),
-    );
-  }
-  if (
-    meta.version !== undefined &&
-    (typeof meta.version !== "string" || meta.version.length === 0)
-  ) {
-    issues.push(
-      error("invalid-meta", "meta version must be a non-empty string", [
-        "version",
-      ]),
     );
   }
   if (

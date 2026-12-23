@@ -8,6 +8,7 @@ import {
   option,
   parser,
   rest,
+  version,
 } from "@argix/describe";
 import * as v from "valibot";
 import { parse, parseRequest } from "../src/index.js";
@@ -15,7 +16,7 @@ import { parse, parseRequest } from "../src/index.js";
 describe("parseRequest", () => {
   test("returns data for ordinary input and bypasses validation for help", async () => {
     const cli = command({
-      ...meta({ version: "1.2.3" }),
+      ...version("1.2.3"),
       verbose: count({ alias: "v" }),
       child: command({ value: option(v.string()) }),
     });
@@ -27,12 +28,15 @@ describe("parseRequest", () => {
       kind: "help",
       path: ["child"],
     });
-    expect(await parseRequest(cli, ["--version"])).toEqual({ kind: "version" });
+    expect(await parseRequest(cli, ["--version"])).toEqual({
+      kind: "version",
+      version: "1.2.3",
+    });
   });
 
   test("recognizes builtins only when not declared and not after --", async () => {
     const cli = command({
-      ...meta({ version: "1" }),
+      ...version("1"),
       help: flag(),
       file: option(v.optional(v.string(), "default")),
     });
@@ -45,14 +49,17 @@ describe("parseRequest", () => {
 
 test("requests are opt-in and reuse the normal token grammar", async () => {
   const cli = command({
-    ...meta({ version: "2" }),
+    ...version("2"),
     verbose: count({ alias: "v" }),
     path: option(v.optional(v.string()), { alias: "p" }),
     tail: rest(),
   });
   expect((await parse(cli, ["--help", "-v"])).data.verbose).toBe(1);
   expect(await parseRequest(cli, ["-vh"])).toEqual({ kind: "help", path: [] });
-  expect(await parseRequest(cli, ["-vV"])).toEqual({ kind: "version" });
+  expect(await parseRequest(cli, ["-vV"])).toEqual({
+    kind: "version",
+    version: "2",
+  });
   expect(await parseRequest(cli, ["-ph", "--", "--help"])).toMatchObject({
     kind: "data",
     data: { path: "h", tail: ["--help"] },

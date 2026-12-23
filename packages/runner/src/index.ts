@@ -109,7 +109,7 @@ export async function run<C extends AnyCommand>(
         return 0;
       }
       if (request.kind === "version") {
-        term.line(version(cli));
+        term.line(version(cli, request.version));
         return 0;
       }
       const { data, warnings, sources } = request;

@@ -85,14 +85,15 @@ After all value schemas succeed, the parser runs the selected commands' checks f
 ## Run a CLI
 
 ```ts
-import { command, flag, meta } from "@argix/describe";
+import { command, flag, meta, version } from "@argix/describe";
 import { run } from "@argix/runner";
 import { bold, text } from "@argix/terminal";
 import { terminal } from "@argix/terminal/bun";
 
 await run({
   cli: command({
-    ...meta({ name: "greet", version: "1.0.0" }),
+    ...meta({ name: "greet" }),
+    ...version("1.0.0"),
     quiet: flag({ alias: "q", description: "Skip the greeting" }),
   }),
   terminal: terminal(),
@@ -116,9 +117,26 @@ bun examples/greet.ts
 
 `run` returns a numeric status and sets the adapter's exit code after cleanup. It never calls `process.exit()`. Return an exit code, an interaction result or nothing. Success and Escape map to 0, execution errors and unavailable prompts to 1, invalid usage to 2 and interruption to 130.
 
-`parseRequest` in `@argix/parse` recognizes `-h` and `--help`, plus `-V` and `--version` when the root declares a version. Declared switches take precedence. Its `kind` is `"help"`, `"version"` or `"data"`. Ordinary `parse` and `safeParse` leave those switches to the application. The runner also exports `help(cli, path?)`, `version(cli)` and `diagnostic(issue)` for custom presentation. Await `help` to resolve a lazy command path. Set `required` and `defaultDescription` on schema-backed declarations for help text only. Schemas control validation and defaults.
+### Help and version
 
-Pass `help: { depth: 2 }` to `run` to list nested commands. A custom `help(command, context)` renderer receives the selected command and a context with `root`, `path`, `theme` and `width`. Return a string or structured terminal text, synchronously or asynchronously.
+`parseRequest` in `@argix/parse` returns `kind: "help" | "version" | "data"`. Help is enabled by default (`-h`, `--help`). Declare `...version("1.0.0")` to enable `-V` and `--version`. Ordinary `parse` and `safeParse` leave these switches to the application.
+
+Import `help` and `version` from `@argix/describe` to change the built-ins:
+
+```ts
+const cli = command({
+  ...meta({ name: "aegeus", defaultCommand: "analyze" }),
+  ...help({ alias: ["h", "?"], description: "Show command usage" }),
+  ...version("1.0.0", { alias: "v" }),
+  analyze: command({}),
+});
+```
+
+`help(false)` disables automatic help. `hidden: true` hides a built-in from listings. Explicitly declared switches take precedence. Commands inherit built-ins unless they override them. A version request includes the effective `version` string. Built-ins add no fields to parsed data.
+
+Pass `help: { depth: 2 }` to `run` to list nested commands. For custom output, pass `help: (command, context) => ...`. The runner also exports the renderers `help(cli, path?)`, `version(cli)` and `diagnostic(issue)`. Await `help` to resolve a lazy command path.
+
+Set `required`, `description` and `defaultDescription` on schema-backed declarations to document them. Standard Schema handles validation, transforms and defaults. Argix never calls a validator to produce help.
 
 ## Terminal output and interaction
 

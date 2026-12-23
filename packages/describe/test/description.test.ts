@@ -6,13 +6,16 @@ import {
   count,
   DefinitionError,
   flag,
+  help,
   inspect,
   lazy,
   load,
   meta,
   option,
   parser,
+  resolveCommand,
   rest,
+  version,
 } from "../src/index.js";
 
 const str = v.string();
@@ -33,7 +36,6 @@ describe("inspect", () => {
     const cli = command({
       ...meta({
         name: "tool",
-        version: "1.2.3",
         description: "d",
         examples: ["tool a"],
       }),
@@ -45,7 +47,13 @@ describe("inspect", () => {
     });
     const info = inspect(cli);
     expect(info.name).toBe("tool");
-    expect(info.version).toBe("1.2.3");
+    expect(info.version).toBeUndefined();
+    expect(info.help).toEqual({
+      aliases: ["h"],
+      description: "Show help",
+      hidden: false,
+    });
+    expect(info.versionFlag).toBeUndefined();
     expect(info.examples).toEqual(["tool a"]);
     expect(info.arguments[0]).toMatchObject({
       key: "inputFile",
@@ -116,6 +124,32 @@ describe("inspect", () => {
       shortAttachedValues: true,
       duplicates: "reject",
     });
+  });
+
+  test("describes help and version declarations with defaults and overrides", () => {
+    const info = inspect(
+      command({
+        ...help({ alias: ["?", "H"], description: "Show usage", hidden: true }),
+        ...version("2.4.1", { alias: "v", description: "Show version" }),
+      }),
+    );
+    expect(info.help).toEqual({
+      aliases: ["?", "H"],
+      description: "Show usage",
+      hidden: true,
+    });
+    expect(info.version).toBe("2.4.1");
+    expect(info.versionFlag).toEqual({
+      aliases: ["v"],
+      description: "Show version",
+      hidden: false,
+    });
+    expect(inspect(command({ ...help(false), ...version("1") }))).toMatchObject(
+      {
+        help: undefined,
+        versionFlag: { aliases: ["V"] },
+      },
+    );
   });
 
   test("subcommands: names, aliases, lazy not loaded", () => {
@@ -372,4 +406,39 @@ describe("eager definition errors", () => {
       expect((e as DefinitionError).issues[0]?.path).toEqual(["a"]);
     }
   });
+});
+
+test("effective request settings follow eager and lazy paths without leaking between trees", async () => {
+  const aliases = ["v"];
+  const shared = lazy(async () => command({}));
+  const first = command({
+    ...help(false),
+    ...version("1", { alias: aliases }),
+    child: command({ shared }),
+  });
+  aliases[0] = "other";
+  const child = inspect(first).commands[0];
+  if (child?.kind !== "command") throw new Error("Expected child");
+  expect(child.help).toBeUndefined();
+  expect(child.versionFlag?.aliases).toEqual(["v"]);
+  const entry = child.commands[0];
+  const other = inspect(command({ shared })).commands[0];
+  if (entry?.kind !== "lazy" || other?.kind !== "lazy")
+    throw new Error("Expected lazy commands");
+  const loaded = await resolveCommand(entry);
+  expect(loaded.version).toBe("1");
+  expect(loaded.help).toBeUndefined();
+  const second = await resolveCommand(other);
+  expect(second.version).toBeUndefined();
+  expect(second.help?.aliases).toEqual(["h"]);
+});
+
+test("rejects ambiguous or malformed built-ins", () => {
+  expect(() => version("")).toThrow(DefinitionError);
+  expect(() => help({ alias: "--help" })).toThrow(DefinitionError);
+  expect(() =>
+    inspect(
+      command({ ...help({ alias: "v" }), ...version("1", { alias: "v" }) }),
+    ),
+  ).toThrow(DefinitionError);
 });

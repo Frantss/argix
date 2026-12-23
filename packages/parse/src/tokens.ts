@@ -1,4 +1,6 @@
 import {
+  type BuiltinInfo,
+  type CommandInfo,
   command,
   flag,
   type Issue,
@@ -25,11 +27,17 @@ export type Token =
       readonly consumed: number;
     };
 
+export interface Requests {
+  readonly help: OptionLikeInfo | undefined;
+  readonly version: OptionLikeInfo | undefined;
+}
+
 export interface ScannerTables {
   readonly longs: Map<string, OptionLikeInfo>;
   readonly shorts: Map<string, OptionLikeInfo>;
   readonly negations: Map<string, OptionLikeInfo>;
-  readonly hasRequests: boolean;
+  readonly help: OptionLikeInfo | undefined;
+  readonly version: OptionLikeInfo | undefined;
 }
 
 const negativeNumber = /^-(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?$/;
@@ -79,13 +87,58 @@ function missing(option: OptionLikeInfo, spelling: string): Token {
   return usage("missing-value", `Option ${spelling} requires a value`, option);
 }
 
-export const [helpFlag, versionFlag] = inspect(
-  command({ help: flag({ alias: "h" }), version: flag({ alias: "V" }) }),
-).options as [OptionLikeInfo, OptionLikeInfo];
+function builtinOption(
+  key: "help" | "version",
+  info: BuiltinInfo,
+): OptionLikeInfo {
+  const aliases = info.aliases.filter((alias) => alias !== key);
+  const built = inspect(
+    command({
+      [key]: flag({
+        alias: aliases,
+        description: info.description.length > 0 ? info.description : undefined,
+        hidden: info.hidden,
+      }),
+    }),
+  ).options[0];
+  return built as OptionLikeInfo;
+}
+
+const requestsCache = new WeakMap<CommandInfo, Requests>();
+
+export function requestsOf(root: CommandInfo): Requests {
+  let requests = requestsCache.get(root);
+  if (requests === undefined) {
+    requests = {
+      help:
+        root.help === undefined ? undefined : builtinOption("help", root.help),
+      version:
+        root.versionFlag === undefined
+          ? undefined
+          : builtinOption("version", root.versionFlag),
+    };
+    requestsCache.set(root, requests);
+  }
+  return requests;
+}
+
+function addBuiltin(
+  longs: Map<string, OptionLikeInfo>,
+  shorts: Map<string, OptionLikeInfo>,
+  builtin: OptionLikeInfo | undefined,
+) {
+  if (builtin === undefined) return;
+  const spellings = [builtin.name, ...builtin.aliases];
+  for (let i = 0; i < spellings.length; i++) {
+    const spelling = spellings[i] as string;
+    const table = isShortName(spelling) ? shorts : longs;
+    if (!table.has(spelling)) table.set(spelling, builtin);
+  }
+}
 
 export function buildTables(
   options: readonly OptionLikeInfo[],
-  requests?: boolean,
+  requests?: Requests,
 ): ScannerTables {
   const longs = new Map<string, OptionLikeInfo>();
   const shorts = new Map<string, OptionLikeInfo>();
@@ -105,15 +158,25 @@ export function buildTables(
       negations.set(`no-${name}`, option);
     }
   }
-  if (requests !== undefined) {
-    if (!longs.has("help")) longs.set("help", helpFlag);
-    if (!shorts.has("h")) shorts.set("h", helpFlag);
-    if (requests) {
-      if (!longs.has("version")) longs.set("version", versionFlag);
-      if (!shorts.has("V")) shorts.set("V", versionFlag);
-    }
+  const help = requests?.help;
+  const version = requests?.version;
+  addBuiltin(longs, shorts, help);
+  addBuiltin(longs, shorts, version);
+  return { longs, shorts, negations, help, version };
+}
+
+function requestOf(tables: ScannerTables, option: OptionLikeInfo) {
+  if (option === tables.help) return HELP_TOKEN;
+  if (option === tables.version) return VERSION_TOKEN;
+  return undefined;
+}
+
+function requestIn(tables: ScannerTables, items: readonly OptionToken[]) {
+  for (let k = 0; k < items.length; k++) {
+    const request = requestOf(tables, (items[k] as OptionToken).option);
+    if (request !== undefined) return request;
   }
-  return { longs, shorts, negations, hasRequests: requests !== undefined };
+  return undefined;
 }
 
 export function scanWithTables(
@@ -129,7 +192,7 @@ export function scanWithTables(
   if (arg.length === 0 || arg.charCodeAt(0) !== 45 || arg === "-") {
     return { kind: "word", value: arg };
   }
-  const { longs, shorts, negations, hasRequests } = tables;
+  const { longs, shorts, negations } = tables;
   if (isNegativeNumber(arg) && !shorts.has(arg[1] as string)) {
     return { kind: "word", value: arg };
   }
@@ -153,10 +216,8 @@ export function scanWithTables(
           option,
         );
       }
-      if (hasRequests) {
-        if (option === helpFlag) return HELP_TOKEN;
-        if (option === versionFlag) return VERSION_TOKEN;
-      }
+      const request = requestOf(tables, option);
+      if (request !== undefined) return request;
       return {
         kind: "options",
         items: [{ option, value: direct !== undefined, spelling }],
@@ -233,13 +294,8 @@ export function scanWithTables(
   }
 
   if (valueOption === undefined) {
-    if (hasRequests) {
-      for (let k = 0; k < items.length; k++) {
-        const opt = (items[k] as OptionToken).option;
-        if (opt === helpFlag) return HELP_TOKEN;
-        if (opt === versionFlag) return VERSION_TOKEN;
-      }
-    }
+    const request = requestIn(tables, items);
+    if (request !== undefined) return request;
     return { kind: "options", items, consumed: 1 };
   }
 
@@ -254,13 +310,8 @@ export function scanWithTables(
       );
     }
     items.push({ option: valueOption, value, spelling: valueSpelling });
-    if (hasRequests) {
-      for (let k = 0; k < items.length; k++) {
-        const opt = (items[k] as OptionToken).option;
-        if (opt === helpFlag) return HELP_TOKEN;
-        if (opt === versionFlag) return VERSION_TOKEN;
-      }
-    }
+    const request = requestIn(tables, items);
+    if (request !== undefined) return request;
     return { kind: "options", items, consumed: 1 };
   }
 
@@ -268,20 +319,15 @@ export function scanWithTables(
     return missing(valueOption, valueSpelling);
   }
   items.push({ option: valueOption, value: next, spelling: valueSpelling });
-  if (hasRequests) {
-    for (let k = 0; k < items.length; k++) {
-      const opt = (items[k] as OptionToken).option;
-      if (opt === helpFlag) return HELP_TOKEN;
-      if (opt === versionFlag) return VERSION_TOKEN;
-    }
-  }
+  const request = requestIn(tables, items);
+  if (request !== undefined) return request;
   return { kind: "options", items, consumed: 2 };
 }
 
 export function scanner(
   options: readonly OptionLikeInfo[],
   policy: ParserPolicy,
-  requests?: boolean,
+  requests?: Requests,
 ) {
   const tables = buildTables(options, requests);
   return (argv: readonly string[], index: number): Token =>

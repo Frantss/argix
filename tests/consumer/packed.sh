@@ -22,6 +22,9 @@ check_output() {
   "$@" app.mjs --version >out 2>err
   test "$(cat out)" = 'check 1.0'
   test ! -s err
+  "$@" app.mjs -v >out 2>err
+  test "$(cat out)" = 'check 1.0'
+  test ! -s err
   "$@" app.mjs --help >out 2>err
   grep -q 'Usage' out
   test ! -s err

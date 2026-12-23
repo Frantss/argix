@@ -1,4 +1,4 @@
-import { command, flag, meta, option } from "@argix/describe";
+import { command, flag, meta, option, version } from "@argix/describe";
 import { run } from "@argix/runner";
 import { bold, text } from "@argix/terminal";
 import { terminal } from "@argix/terminal/bun";
@@ -6,9 +6,9 @@ import * as v from "valibot";
 
 const name = v.pipe(v.string(), v.trim(), v.nonEmpty("Enter a name."));
 const cli = command({
+  ...version("1.0.0"),
   ...meta({
     name: "greet",
-    version: "1.0.0",
     description: "Write a greeting. Omit the name to choose interactively.",
     examples: ["greet --name Ana", "greet --name Ana --json"],
   }),

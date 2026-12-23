@@ -1,10 +1,12 @@
 import type {
   AnyCommand,
   Extensions,
+  HelpConfig,
   LazyConfig,
   MemberDescriptor,
   MetaConfig,
   ParserConfig,
+  VersionDeclaration,
 } from "./types.js";
 
 export type Entry =
@@ -28,6 +30,8 @@ export interface CommandDescriptor {
   readonly entries: readonly Entry[];
   readonly meta: Readonly<MetaConfig>;
   readonly parser: Readonly<ParserConfig>;
+  readonly help: HelpConfig | false | undefined;
+  readonly version: VersionDeclaration | undefined;
   readonly extensions: Extensions;
   /** Every option spelling declared in this scope or below, mapped to a printable location. */
   readonly subtree: ReadonlyMap<string, string>;

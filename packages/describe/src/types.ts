@@ -1,11 +1,13 @@
 import type { StandardSchemaV1 } from "@standard-schema/spec";
 import type {
   commandTag,
+  helpTag,
   lazyTag,
   memberTag,
   metaTag,
   parserTag,
   typesTag,
+  versionTag,
 } from "./symbols.js";
 
 export type Extensions = { readonly [key: symbol]: unknown };
@@ -78,9 +80,19 @@ export interface ParserPolicy {
   readonly duplicates: DuplicatePolicy;
 }
 
+export interface HelpConfig {
+  readonly alias?: string | readonly string[];
+  readonly description?: string;
+  readonly hidden?: boolean;
+}
+export type VersionConfig = HelpConfig;
+export interface VersionDeclaration {
+  readonly value: string;
+  readonly config: VersionConfig;
+}
+
 export interface MetaConfig extends Extensions {
   readonly name?: string;
-  readonly version?: string;
   readonly description?: string;
   readonly alias?: string | readonly string[];
   readonly defaultCommand?: string;
@@ -153,6 +165,8 @@ export interface Members {
   readonly [key: string]: AnyMember | AnyCommand | AnyLazy;
   readonly [metaTag]?: MetaConfig;
   readonly [parserTag]?: ParserConfig;
+  readonly [helpTag]?: HelpConfig | false;
+  readonly [versionTag]?: VersionDeclaration;
   readonly [key: symbol]: unknown;
 }
 
