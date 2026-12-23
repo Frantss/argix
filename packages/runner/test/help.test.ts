@@ -128,6 +128,23 @@ describe("help", () => {
     expect(out).toContain("Lazy one");
   });
 
+  test("depth two lists nested static commands without resolving lazy commands", async () => {
+    let loaded = false;
+    const tree = command({
+      ...meta({ name: "tool" }),
+      group: command({
+        child: command({}),
+      }),
+      deferred: lazy(async () => {
+        loaded = true;
+        return remote;
+      }),
+    });
+    const out = plain(await help(tree, [], undefined, 80, 2));
+    expect(out).toContain("group child");
+    expect(loaded).toBe(false);
+  });
+
   test("omits shadowed built-in spellings", async () => {
     const shadow = command({
       ...meta({ name: "x", version: "1" }),

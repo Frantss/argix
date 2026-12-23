@@ -112,11 +112,13 @@ bun examples/greet.ts --name Ana --json
 bun examples/greet.ts
 ```
 
-`run({ cli, terminal, execute, argv?, env?, config?, signal? })` calls `execute` once after successful validation. The context includes `terminal`, `signal`, `sources` and `warnings`. The runner displays warnings automatically. Pass `signal` on to cancellable work. A supplied `argv` or `env` replaces the adapter default. The application loads configuration.
+`run({ cli, terminal, execute, argv?, env?, config?, signal?, help? })` calls `execute` once after successful validation. The context includes `terminal`, `signal`, `sources` and `warnings`. The runner displays warnings automatically. Pass `signal` on to cancellable work. A supplied `argv` or `env` replaces the adapter default. The application loads configuration.
 
 `run` returns a numeric status and sets the adapter's exit code after cleanup. It never calls `process.exit()`. Return an exit code, an interaction result or nothing. Success and Escape map to 0, execution errors and unavailable prompts to 1, invalid usage to 2 and interruption to 130.
 
 `parseRequest` in `@argix/parse` recognizes `-h` and `--help`, plus `-V` and `--version` when the root declares a version. Declared switches take precedence. Its `kind` is `"help"`, `"version"` or `"data"`. Ordinary `parse` and `safeParse` leave those switches to the application. The runner also exports `help(cli, path?)`, `version(cli)` and `diagnostic(issue)` for custom presentation. Await `help` to resolve a lazy command path. Set `required` and `defaultDescription` on schema-backed declarations for help text only. Schemas control validation and defaults.
+
+Pass `help: { depth: 2 }` to `run` to list nested commands. A custom `help(command, context)` renderer receives the selected command and a context with `root`, `path`, `theme` and `width`. Return a string or structured terminal text, synchronously or asynchronously.
 
 ## Terminal output and interaction
 

@@ -41,6 +41,28 @@ test("help, version and usage failures bypass execution and keep streams separat
   expect(called).toBe(false);
 });
 
+test("custom help receives the resolved command and render context", async () => {
+  const term = terminal({ argv: ["serve", "--help"] });
+  let received:
+    | { name: string | undefined; path: readonly string[]; width: number }
+    | undefined;
+  await run({
+    cli,
+    terminal: term,
+    help(command, context) {
+      received = {
+        name: command.name,
+        path: context.path,
+        width: context.width,
+      };
+      return "custom help";
+    },
+    execute() {},
+  });
+  expect(received).toEqual({ name: "serve", path: ["serve"], width: 80 });
+  expect(term.stdout.text).toContain("custom help");
+});
+
 test("passes narrowed data and metadata and applies explicit overrides", async () => {
   const term = terminal({ env: { PORT: "0" }, argv: ["build"] });
   await run({
@@ -131,4 +153,32 @@ test("interrupts cooperatively and always releases signal listeners", async () =
     }),
   ).toBe(130);
   expect(called).toBe(false);
+});
+
+test("help depth is relative to the selected command", async () => {
+  const tree = command({
+    tools: command({
+      repo: command({ init: command({ ...meta({ alias: "i" }) }) }),
+    }),
+    internal: command({ ...meta({ hidden: true }), leak: command({}) }),
+  });
+  for (const [path, depth, shown, hidden] of [
+    [[], 2, "tools repo", "tools repo init"],
+    [[], 3, "tools repo init", "internal"],
+    [["tools"], 2, "repo init, repo i", "tools repo init"],
+  ] as const) {
+    const term = terminal({ argv: [...path, "--help"] });
+    const status = await run({
+      cli: tree,
+      terminal: term,
+      help: { depth },
+      execute() {
+        throw new Error("Unexpected execution");
+      },
+    });
+    expect(status).toBe(0);
+    expect(term.stdout.text).toContain(shown);
+    expect(term.stdout.text).not.toContain(hidden);
+    expect(term.stdout.text).not.toContain("leak");
+  }
 });

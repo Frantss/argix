@@ -1,8 +1,10 @@
 import {
   type AnyCommand,
+  type CommandInfo,
   DefinitionError,
   type InferOutput,
   type Issue,
+  inspect,
 } from "@argix/describe";
 import {
   type ParseOptions,
@@ -10,8 +12,8 @@ import {
   parseRequest,
   UsageError,
 } from "@argix/parse";
-import type { InteractionResult, Terminal } from "@argix/terminal";
-import { diagnostic, help, version } from "./help.js";
+import type { InteractionResult, Terminal, Text, Theme } from "@argix/terminal";
+import { commandForHelp, diagnostic, help, version } from "./help.js";
 
 export { diagnostic, help, version };
 
@@ -23,9 +25,24 @@ export interface Context<T>
 
 export type Outcome = number | InteractionResult<unknown>;
 
+export interface HelpContext {
+  readonly path: readonly string[];
+  readonly root: CommandInfo;
+  readonly theme: Theme;
+  readonly width: number;
+}
+
+export type HelpRenderer =
+  | { readonly depth: number }
+  | ((
+      command: CommandInfo,
+      context: HelpContext,
+    ) => Text | string | Promise<Text | string>);
+
 export interface RunOptions<C extends AnyCommand> extends ParseOptions {
   readonly cli: C;
   readonly terminal: Terminal;
+  readonly help?: HelpRenderer;
   readonly argv?: readonly string[];
   readonly signal?: AbortSignal;
   readonly execute: (
@@ -72,14 +89,23 @@ export async function run<C extends AnyCommand>(
       const request = await parseRequest(cli, argv, { env, config });
       if (signal.aborted) return 130;
       if (request.kind === "help") {
-        term.line(
-          await help(
-            cli,
-            request.path,
-            term.theme,
-            term.runtime.stdout.columns || 80,
-          ),
-        );
+        const columns = term.runtime.stdout.columns || 80;
+        const rendered =
+          typeof options.help === "function"
+            ? await options.help(await commandForHelp(cli, request.path), {
+                path: request.path,
+                root: inspect(cli),
+                theme: term.theme,
+                width: columns,
+              })
+            : await help(
+                cli,
+                request.path,
+                term.theme,
+                columns,
+                typeof options.help === "object" ? options.help.depth : 1,
+              );
+        term.line(rendered);
         return 0;
       }
       if (request.kind === "version") {

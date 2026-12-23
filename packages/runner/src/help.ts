@@ -271,6 +271,14 @@ function locateSyncOrAsync(
   return chain;
 }
 
+export async function commandForHelp(
+  cli: AnyCommand,
+  path: readonly string[],
+): Promise<CommandInfo> {
+  const chain = await locateSyncOrAsync(cli, path);
+  return chain[chain.length - 1] as CommandInfo;
+}
+
 async function finishLocateAsync(
   firstLazy: LazyInfo,
   chain: CommandInfo[],
@@ -312,6 +320,7 @@ function renderHelp(
   path: readonly string[],
   theme: Theme,
   columns: number,
+  depth = 1,
 ): Text {
   const root = chain[0] as CommandInfo;
   const info = chain[chain.length - 1] as CommandInfo;
@@ -413,26 +422,31 @@ function renderHelp(
   }
 
   const entries: Entry[] = [];
-  for (let i = 0; i < info.commands.length; i++) {
-    const child = info.commands[i] as CommandInfo | LazyInfo;
-    if (child.hidden) continue;
-    const notes: Note[] = [];
-    if (isDefault(info, child)) notes.push({ value: "default", tone: "muted" });
-    if (child.deprecated !== undefined)
-      notes.push({ value: deprecation(child.deprecated), tone: "warning" });
-    const cmdName =
-      child.aliases.length === 0
-        ? (child.name ?? "")
-        : `${child.name}, ${child.aliases.join(", ")}`;
-    entries.push({
-      section: "Commands",
-      group: child.group,
-      row: [
-        theme.accent(cmdName),
-        describeRow(child.description, notes, theme),
-      ],
-    });
-  }
+  if (!Number.isSafeInteger(depth) || depth < 1)
+    throw new RangeError("Help depth must be a positive integer");
+  const addCommands = (parent: CommandInfo, prefix: string, levels: number) => {
+    for (const child of parent.commands) {
+      if (child.hidden) continue;
+      const notes: Note[] = [];
+      if (isDefault(parent, child))
+        notes.push({ value: "default", tone: "muted" });
+      if (child.deprecated !== undefined)
+        notes.push({ value: deprecation(child.deprecated), tone: "warning" });
+      const name = prefix + child.name;
+      const labels = [name, ...child.aliases.map((alias) => prefix + alias)];
+      entries.push({
+        section: "Commands",
+        group: child.group,
+        row: [
+          theme.accent(labels.join(", ")),
+          describeRow(child.description, notes, theme),
+        ],
+      });
+      if (levels > 1 && child.kind === "command")
+        addCommands(child, `${name} `, levels - 1);
+    }
+  };
+  addCommands(info, "", depth);
   for (let i = 0; i < info.arguments.length; i++) {
     const argument = info.arguments[i] as ArgumentInfo;
     if (argument.hidden) continue;
@@ -584,13 +598,14 @@ export function help(
   path: readonly string[] = [],
   theme: Theme = defaultTheme,
   columns = 80,
+  depth = 1,
 ): Promise<Text> {
   try {
     const chain = locateSyncOrAsync(cli, path);
     if (chain instanceof Promise) {
-      return chain.then((c) => renderHelp(c, path, theme, columns));
+      return chain.then((c) => renderHelp(c, path, theme, columns, depth));
     }
-    return Promise.resolve(renderHelp(chain, path, theme, columns));
+    return Promise.resolve(renderHelp(chain, path, theme, columns, depth));
   } catch (err) {
     return Promise.reject(err);
   }
