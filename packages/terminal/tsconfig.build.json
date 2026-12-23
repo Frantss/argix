@@ -5,7 +5,7 @@
     "emitDeclarationOnly": false,
     "noEmit": false,
     "types": [],
-    "lib": ["ES2022"],
+    "lib": ["ES2022", "DOM"],
     "rootDir": "src",
     "outDir": "dist"
   },

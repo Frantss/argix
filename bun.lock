@@ -37,6 +37,9 @@
     "packages/terminal": {
       "name": "@argix/terminal",
       "version": "0.1.0",
+      "dependencies": {
+        "@standard-schema/spec": "^1.0.0",
+      },
     },
   },
   "packages": {
