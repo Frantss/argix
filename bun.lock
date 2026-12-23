@@ -40,6 +40,9 @@
       "dependencies": {
         "@standard-schema/spec": "^1.0.0",
       },
+      "devDependencies": {
+        "@types/node": "^26",
+      },
     },
   },
   "packages": {

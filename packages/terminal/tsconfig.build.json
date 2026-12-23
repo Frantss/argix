@@ -4,7 +4,7 @@
     "declaration": true,
     "emitDeclarationOnly": false,
     "noEmit": false,
-    "types": [],
+    "types": ["node"],
     "lib": ["ES2022", "DOM"],
     "rootDir": "src",
     "outDir": "dist"
