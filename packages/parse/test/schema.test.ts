@@ -1,4 +1,4 @@
-import { expect, expectTypeOf, test } from "bun:test";
+import { expect, expectTypeOf, test } from "vite-plus/test";
 import { command, type InferOutput, option } from "@argix/describe";
 import type { StandardSchemaV1 } from "@standard-schema/spec";
 import * as v from "valibot";

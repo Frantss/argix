@@ -1,5 +1,6 @@
-import { expect } from "bun:test";
+import { expect } from "vite-plus/test";
 import { check, type Value } from "tla-ts";
+import { inspect } from "node:util";
 
 export async function reachable(
   source: string,
@@ -22,7 +23,7 @@ export async function reachable(
   });
   if (result.status !== "success")
     throw new Error(
-      Bun.inspect(result.failure ?? result.violation ?? result.status),
+      inspect(result.failure ?? result.violation ?? result.status),
     );
   expect(result.distinctStates).toBe(count);
   expect(states.size).toBe(count);

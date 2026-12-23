@@ -1,4 +1,4 @@
-import { expect, expectTypeOf, test } from "bun:test";
+import { expect, expectTypeOf, test } from "vite-plus/test";
 import {
   command,
   flag,

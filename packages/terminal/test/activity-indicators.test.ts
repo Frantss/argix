@@ -1,5 +1,6 @@
-import { expect, test } from "bun:test";
+import { expect, test } from "vite-plus/test";
 import { terminal } from "../src/memory.js";
+import { setTimeout as sleep } from "node:timers/promises";
 
 test("Unicode activity completion uses check and cross indicators", () => {
   const term = terminal();
@@ -14,14 +15,12 @@ test("groups share one indicator column with the progress bar", async () => {
     g.intro("Upload");
     const p = g.progress("Files", { total: 5 });
     p.update(3);
-    await Bun.sleep(180);
+    await sleep(180);
     p.finish("Saved");
     g.outro("Done");
   });
-  expect(term.stderr.text).toStartWith(
-    "╭  Upload\n⠋  Files  ████████████░░░░░░░░  60%",
-  );
-  expect(term.stderr.text).toEndWith("✔  Saved\n╰  Done\n");
+  expect(term.stderr.text.startsWith("╭  Upload\n⠋  Files  ████████████░░░░░░░░  60%")).toBe(true);
+  expect(term.stderr.text.endsWith("✔  Saved\n╰  Done\n")).toBe(true);
 });
 
 test("ASCII progress retains counts with motion disabled", async () => {
@@ -33,10 +32,10 @@ test("ASCII progress retains counts with motion disabled", async () => {
   });
   const p = term.progress("Files", { total: 5 });
   p.update(3);
-  await Bun.sleep(180);
+  await sleep(180);
   p.finish();
   expect(term.stderr.text).toContain(".  Files  ############--------  3/5");
-  expect(term.stderr.text).toEndWith("ok  Files\n");
+  expect(term.stderr.text.endsWith("ok  Files\n")).toBe(true);
 });
 
 test("narrow terminals retain the percentage", async () => {
@@ -48,7 +47,7 @@ test("narrow terminals retain the percentage", async () => {
   });
   const p = term.progress("Files", { total: 8 });
   p.update(4);
-  await Bun.sleep(180);
+  await sleep(180);
   p.finish();
   expect(term.stderr.text).toContain("50%");
 });

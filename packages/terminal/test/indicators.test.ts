@@ -1,4 +1,4 @@
-import { expect, test } from "bun:test";
+import { expect, test } from "vite-plus/test";
 import { terminal } from "../src/memory.js";
 import { text } from "../src/text.js";
 
@@ -65,7 +65,7 @@ test("grouped prompts prefix remaining lines with the rail", async () => {
       await g.input(text("Name"));
     });
   });
-  expect(out).toStartWith("◆  Name\r\n│  ❯");
+  expect(out.startsWith("◆  Name\r\n│  ❯")).toBe(true);
   expect(out).not.toContain("│  ◇");
   expect(out).toContain("│  ❯ x");
   expect(out).toContain("│  ❯ x\r\n│  [enter] submit");

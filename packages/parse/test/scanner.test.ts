@@ -1,4 +1,4 @@
-import { expect, test } from "bun:test";
+import { expect, test } from "vite-plus/test";
 import { command, count, flag, inspect, option } from "@argix/describe";
 import { string } from "valibot";
 import { scanner } from "../src/tokens.js";

@@ -1,5 +1,6 @@
-import { test } from "bun:test";
+import { test } from "vite-plus/test";
 import { verify } from "./proof/verify.js";
+import { readFile } from "node:fs/promises";
 
 function increment(source: string, pattern: RegExp) {
   const matches = [...source.matchAll(pattern)];
@@ -9,9 +10,7 @@ function increment(source: string, pattern: RegExp) {
 }
 
 test("command descent stays in bounds and reduces the remaining work on finite trees", async () => {
-  const bind = await Bun.file(
-    new URL("../src/bind.ts", import.meta.url),
-  ).text();
+  const bind = await readFile(new URL("../src/bind.ts", import.meta.url), "utf8");
   const advance = increment(
     bind,
     /^\s*offset\s*=\s*selected\.index\s*\+\s*(\d+);/gm,
@@ -46,9 +45,7 @@ OBVIOUS
 });
 
 test("synchronous and awaited validators advance in order and stop on rejection", async () => {
-  const parser = await Bun.file(
-    new URL("../src/index.ts", import.meta.url),
-  ).text();
+  const parser = await readFile(new URL("../src/index.ts", import.meta.url), "utf8");
   const resume = increment(
     parser,
     /for\s*\(let i = startIndex\s*\+\s*(\d+);\s*i < validators\.length;\s*i\+\+\)/g,

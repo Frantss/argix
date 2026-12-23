@@ -1,4 +1,4 @@
-import { describe, expect, test } from "bun:test";
+import { describe, expect, test } from "vite-plus/test";
 import process from "node:process";
 import { PassThrough } from "node:stream";
 import { createProcessRuntime, keyboard } from "../src/process.js";

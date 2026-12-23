@@ -45,8 +45,7 @@
     "build": "tsc -p tsconfig.build.json",
     "lint": "biome check src test",
     "format": "biome format --write src test",
-    "typecheck": "tsc --noEmit -p tsconfig.json",
-    "test": "bun test"
+    "typecheck": "tsc --noEmit -p tsconfig.json"
   },
   "dependencies": {
     "@standard-schema/spec": "^1.0.0"

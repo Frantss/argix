@@ -1,6 +1,7 @@
-import { expect, test } from "bun:test";
+import { expect, test } from "vite-plus/test";
 import { bold, red, text } from "../src/index.js";
 import { terminal } from "../src/memory.js";
+import { setTimeout as sleep } from "node:timers/promises";
 
 test("formatting follows the output stream and feedback stays on stderr", () => {
   const term = terminal();
@@ -46,7 +47,7 @@ test("groups collect typed responses and stop on cancellation", async () => {
       return value;
     }),
   ).toEqual({ success: true, data: "a" });
-  expect(ok.stderr.text).toEndWith("╰  a\n");
+  expect(ok.stderr.text.endsWith("╰  a\n")).toBe(true);
   await expect(
     ok.group(() => {
       throw new Error("fault");
@@ -98,15 +99,15 @@ test("active progress clears on completion and abort", async () => {
   await term.session(async (scoped) => {
     const bar = scoped.progress("Files", { total: 10 });
     bar.update(4);
-    await Bun.sleep(180);
+    await sleep(180);
     bar.finish();
     expect(term.stderr.text).toContain("40%");
-    expect(term.stderr.text).toEndWith("✔  Files\n");
+    expect(term.stderr.text.endsWith("✔  Files\n")).toBe(true);
     scoped.spinner("Working");
     controller.abort();
   }, controller.signal);
   const final = term.stderr.text;
-  await Bun.sleep(180);
+  await sleep(180);
   expect(term.stderr.text).toBe(final);
   expect(term.stdout.text).toBe("");
 });

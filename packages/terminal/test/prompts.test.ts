@@ -1,4 +1,4 @@
-import { expect, expectTypeOf, test } from "bun:test";
+import { expect, expectTypeOf, test } from "vite-plus/test";
 import { PassThrough } from "node:stream";
 import * as v from "valibot";
 import { keyboard } from "../src/process.js";
@@ -6,6 +6,7 @@ import { groupPrompts, InteractionCancelled, prompts } from "../src/prompts.js";
 import type { PromptHost } from "../src/runtime.js";
 import type { Text } from "../src/text.js";
 import { render, text } from "../src/text.js";
+import { setTimeout as sleep } from "node:timers/promises";
 
 function host(keys: readonly string[], interactive = true) {
   let position = 0;
@@ -175,11 +176,11 @@ test("adaptive validation starts after an invalid submit and ignores stale resul
     ...fake.promptHost,
     async *keys() {
       yield "a";
-      await Bun.sleep(140);
+      await sleep(140);
       expect(calls).toEqual([]);
       yield "\r";
       yield "b";
-      await Bun.sleep(140);
+      await sleep(140);
       yield "c";
       yield "\r";
     },
@@ -240,7 +241,7 @@ test("raw Ctrl+C interrupts a pending provider and releases the stream", async (
     },
   });
   input.write("\r");
-  await Bun.sleep(10);
+  await sleep(10);
   input.write("\x03");
   expect(await prompt).toEqual({ success: false, reason: "interrupted" });
   expect(input.isRaw).toBe(false);
@@ -272,7 +273,7 @@ test("raw escape dismisses an in-flight schema check", async () => {
     },
   });
   input.write("hello\r");
-  await Bun.sleep(10);
+  await sleep(10);
   input.write("\x1b");
   expect(await prompt).toEqual({ success: false, reason: "cancelled" });
   expect(input.isRaw).toBe(false);

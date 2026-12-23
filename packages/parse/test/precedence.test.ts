@@ -1,4 +1,4 @@
-import { expect, test } from "bun:test";
+import { expect, test } from "vite-plus/test";
 import { command, option } from "@argix/describe";
 import * as v from "valibot";
 import { safeParse } from "../src/index.js";

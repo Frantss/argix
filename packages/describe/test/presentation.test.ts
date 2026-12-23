@@ -1,4 +1,4 @@
-import { describe, expect, test } from "bun:test";
+import { describe, expect, test } from "vite-plus/test";
 import * as v from "valibot";
 import { argument, command, flag, inspect, option } from "../src/index.js";
 
