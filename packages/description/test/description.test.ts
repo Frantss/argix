@@ -265,6 +265,14 @@ describe("eager definition errors", () => {
     expect(
       definitionIssues(() => loose({ command: flag(), child: loose({}) })),
     ).toEqual(["ancestor-collision"]);
+    expect(
+      definitionIssues(() => loose({ child: loose({ command: flag() }) })),
+    ).toEqual(["ancestor-collision"]);
+    expect(
+      definitionIssues(() =>
+        loose({ child: loose({ command: argument(str) }) }),
+      ),
+    ).toEqual(["ancestor-collision"]);
     expect(() => loose({ command: flag() })).not.toThrow();
     expect(() =>
       loose({ quiet: option(str), child: loose({ other: argument(str) }) }),

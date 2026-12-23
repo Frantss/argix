@@ -331,24 +331,6 @@ function checkInheritance(
     for (const spelling of spellingsOf(entry.key, entry.member))
       own.set(spelling, entry.key);
   }
-  const outputKeys = new Map<string, string>();
-  if (entries.some((entry) => entry.type !== "member"))
-    outputKeys.set("command", "");
-  const collectOutputKeys = (children: readonly Entry[], path: string) => {
-    const commands = children.filter((entry) => entry.type !== "member");
-    if (commands.length > 0) outputKeys.set("command", path);
-    for (const child of children) {
-      if (child.type === "member") {
-        outputKeys.set(child.key, `${path} ${child.key}`.trim());
-      } else if (child.type === "command") {
-        collectOutputKeys(child.command.entries, `${path} ${child.key}`.trim());
-      }
-    }
-  };
-  for (const entry of entries) {
-    if (entry.type === "command")
-      collectOutputKeys(entry.command.entries, entry.key);
-  }
   const subtree = new Map(own);
   for (const entry of entries) {
     if (entry.type !== "command") continue;
@@ -366,29 +348,71 @@ function checkInheritance(
         subtree.set(spelling, `${entry.key} ${where}`.trim());
     }
   }
-  const checkedKeys = new Set<string>();
-  for (const key of own.values()) {
-    if (checkedKeys.has(key)) continue;
-    checkedKeys.add(key);
-    const path = outputKeys.get(key);
-    const childKey = path?.split(" ")[0];
+  checkOutputKeys(entries, new Set(), issues);
+  return subtree;
+}
+
+function checkOutputKeys(
+  entries: readonly Entry[],
+  inherited: ReadonlySet<string>,
+  issues: Issue[],
+  path: readonly string[] = [],
+): void {
+  const own = new Set(
+    entries.flatMap((entry) =>
+      entry.type === "member" && optionKinds.has(entry.member.kind)
+        ? [entry.key]
+        : [],
+    ),
+  );
+  const children = entries.filter((entry) => entry.type !== "member");
+  const collisions = new Set<string>();
+  for (const entry of entries) {
+    if (entry.type !== "member" || !inherited.has(entry.key)) continue;
+    if (collisions.has(entry.key)) continue;
+    collisions.add(entry.key);
+    const memberPath = [...path, entry.key];
     if (
-      path !== undefined &&
       !issues.some(
         (issue) =>
-          issue.code === "ancestor-collision" && issue.path?.[0] === childKey,
+          issue.code === "ancestor-collision" &&
+          issue.path?.[0] === memberPath[0],
       )
-    ) {
+    )
       issues.push(
         error(
           "ancestor-collision",
-          `output key "${key}" in "${path}" collides with option "${key}" inherited from its parent`,
-          [childKey ?? "command"],
+          `output key "${entry.key}" in "${memberPath.join(" ")}" collides with an inherited option of the same key`,
+          memberPath,
         ),
       );
-    }
   }
-  return subtree;
+  if (children.length > 0 && (inherited.has("command") || own.has("command"))) {
+    const commandPath = [...path, "command"];
+    if (
+      !issues.some(
+        (issue) =>
+          issue.code === "ancestor-collision" &&
+          issue.path?.[0] === commandPath[0],
+      )
+    )
+      issues.push(
+        error(
+          "ancestor-collision",
+          `output key "command" in "${commandPath.join(" ")}" collides with an inherited option of the same key`,
+          commandPath,
+        ),
+      );
+  }
+  const active = new Set([...inherited, ...own]);
+  if (children.length > 0) active.add("command");
+  for (const entry of children) {
+    if (entry.type === "command")
+      checkOutputKeys(entry.command.entries, active, issues, [
+        ...path,
+        entry.key,
+      ]);
+  }
 }
 
 export function lazy<
