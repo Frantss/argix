@@ -1,12 +1,9 @@
-import {
-  type BuiltinInfo,
-  type CommandInfo,
-  command,
-  flag,
-  type Issue,
-  inspect,
-  type OptionLikeInfo,
-  type ParserPolicy,
+import type {
+  BuiltinInfo,
+  CommandInfo,
+  Issue,
+  OptionLikeInfo,
+  ParserPolicy,
 } from "@argix/describe";
 
 export interface OptionToken {
@@ -32,10 +29,12 @@ export interface Requests {
   readonly version: OptionLikeInfo | undefined;
 }
 
+export type OptionDict = Readonly<Record<string, OptionLikeInfo | undefined>>;
+
 export interface ScannerTables {
-  readonly longs: Map<string, OptionLikeInfo>;
-  readonly shorts: Map<string, OptionLikeInfo>;
-  readonly negations: Map<string, OptionLikeInfo>;
+  readonly longs: OptionDict;
+  readonly shorts: OptionDict;
+  readonly negations: OptionDict;
   readonly help: OptionLikeInfo | undefined;
   readonly version: OptionLikeInfo | undefined;
 }
@@ -74,7 +73,7 @@ export function isNegativeNumber(token: string): boolean {
 
 export function isValueToken(
   token: string,
-  shorts: ReadonlyMap<string, unknown>,
+  shorts: OptionDict,
   values: ParserPolicy["optionValues"] = "safe",
 ): boolean {
   if (values === "next") return true;
@@ -82,28 +81,39 @@ export function isValueToken(
     return true;
   }
   if (token === "--") return false;
-  return isNegativeNumber(token) && !shorts.has(token[1] as string);
+  return isNegativeNumber(token) && shorts[token[1] as string] === undefined;
 }
 
 function missing(option: OptionLikeInfo, spelling: string): Token {
   return usage("missing-value", `Option ${spelling} requires a value`, option);
 }
 
+const EMPTY_EXTENSIONS = Object.freeze({});
+const EMPTY_OPTION_DICT: OptionDict = Object.freeze(Object.create(null));
+
 function builtinOption(
   key: "help" | "version",
   info: BuiltinInfo,
 ): OptionLikeInfo {
-  const aliases = info.aliases.filter((alias) => alias !== key);
-  const built = inspect(
-    command({
-      [key]: flag({
-        alias: aliases,
-        description: info.description.length > 0 ? info.description : undefined,
-        hidden: info.hidden,
-      }),
-    }),
-  ).options[0];
-  return built as OptionLikeInfo;
+  const aliases: string[] = [];
+  for (let i = 0; i < info.aliases.length; i++) {
+    const alias = info.aliases[i] as string;
+    if (alias !== key) aliases.push(alias);
+  }
+  return {
+    kind: "flag",
+    key,
+    name: key,
+    aliases,
+    default: undefined,
+    negatable: false,
+    env: undefined,
+    description: info.description.length > 0 ? info.description : undefined,
+    hidden: info.hidden,
+    group: undefined,
+    deprecated: undefined,
+    extensions: EMPTY_EXTENSIONS,
+  };
 }
 
 const requestsCache = new WeakMap<CommandInfo, Requests>();
@@ -125,16 +135,19 @@ export function requestsOf(root: CommandInfo): Requests {
 }
 
 function addBuiltin(
-  longs: Map<string, OptionLikeInfo>,
-  shorts: Map<string, OptionLikeInfo>,
+  longs: Record<string, OptionLikeInfo | undefined>,
+  shorts: Record<string, OptionLikeInfo | undefined>,
   builtin: OptionLikeInfo | undefined,
 ) {
   if (builtin === undefined) return;
-  const spellings = [builtin.name, ...builtin.aliases];
-  for (let i = 0; i < spellings.length; i++) {
-    const spelling = spellings[i] as string;
-    const table = isShortName(spelling) ? shorts : longs;
-    if (!table.has(spelling)) table.set(spelling, builtin);
+  const name = builtin.name;
+  const nameTable = isShortName(name) ? shorts : longs;
+  if (nameTable[name] === undefined) nameTable[name] = builtin;
+  const aliases = builtin.aliases;
+  for (let i = 0; i < aliases.length; i++) {
+    const alias = aliases[i] as string;
+    const table = isShortName(alias) ? shorts : longs;
+    if (table[alias] === undefined) table[alias] = builtin;
   }
 }
 
@@ -142,29 +155,56 @@ export function buildTables(
   options: readonly OptionLikeInfo[],
   requests?: Requests,
 ): ScannerTables {
-  const longs = new Map<string, OptionLikeInfo>();
-  const shorts = new Map<string, OptionLikeInfo>();
-  const negations = new Map<string, OptionLikeInfo>();
+  const longs: Record<string, OptionLikeInfo | undefined> = Object.create(null);
+  let shorts: Record<string, OptionLikeInfo | undefined> | undefined;
+  let negations: Record<string, OptionLikeInfo | undefined> | undefined;
   for (let i = 0; i < options.length; i++) {
     const option = options[i] as OptionLikeInfo;
     const name = option.name;
-    if (isShortName(name)) shorts.set(name, option);
-    else longs.set(name, option);
+    if (isShortName(name)) {
+      if (shorts === undefined) shorts = Object.create(null);
+      (shorts as Record<string, OptionLikeInfo | undefined>)[name] = option;
+    } else {
+      longs[name] = option;
+    }
     const aliases = option.aliases;
     for (let j = 0; j < aliases.length; j++) {
       const alias = aliases[j] as string;
-      if (isShortName(alias)) shorts.set(alias, option);
-      else longs.set(alias, option);
+      if (isShortName(alias)) {
+        if (shorts === undefined) shorts = Object.create(null);
+        (shorts as Record<string, OptionLikeInfo | undefined>)[alias] = option;
+      } else {
+        longs[alias] = option;
+      }
     }
     if (option.kind === "flag" && option.negatable) {
-      negations.set(`no-${name}`, option);
+      if (negations === undefined) negations = Object.create(null);
+      (negations as Record<string, OptionLikeInfo | undefined>)[`no-${name}`] =
+        option;
     }
   }
   const help = requests?.help;
   const version = requests?.version;
-  addBuiltin(longs, shorts, help);
-  addBuiltin(longs, shorts, version);
-  return { longs, shorts, negations, help, version };
+  if (help !== undefined || version !== undefined) {
+    if (shorts === undefined) shorts = Object.create(null);
+    addBuiltin(
+      longs,
+      shorts as Record<string, OptionLikeInfo | undefined>,
+      help,
+    );
+    addBuiltin(
+      longs,
+      shorts as Record<string, OptionLikeInfo | undefined>,
+      version,
+    );
+  }
+  return {
+    longs,
+    shorts: shorts ?? EMPTY_OPTION_DICT,
+    negations: negations ?? EMPTY_OPTION_DICT,
+    help,
+    version,
+  };
 }
 
 function requestOf(tables: ScannerTables, option: OptionLikeInfo) {
@@ -195,7 +235,7 @@ export function scanWithTables(
     return { kind: "word", value: arg };
   }
   const { longs, shorts, negations } = tables;
-  if (isNegativeNumber(arg) && !shorts.has(arg[1] as string)) {
+  if (isNegativeNumber(arg) && shorts[arg[1] as string] === undefined) {
     return { kind: "word", value: arg };
   }
 
@@ -206,8 +246,8 @@ export function scanWithTables(
     const eq = arg.indexOf("=", 2);
     const name = eq === -1 ? arg.slice(2) : arg.slice(2, eq);
     const inline = eq === -1 ? undefined : arg.slice(eq + 1);
-    const direct = longs.get(name);
-    const option = direct ?? negations.get(name);
+    const direct = longs[name];
+    const option = direct ?? negations[name];
     if (option === undefined) return UNKNOWN_TOKEN;
     const spelling = eq === -1 ? arg : `--${name}`;
     if (option.kind !== "option") {
@@ -266,7 +306,7 @@ export function scanWithTables(
       inlineOn = (items[items.length - 1] as OptionToken).option;
       break;
     }
-    const option = shorts.get(char);
+    const option = shorts[char];
     if (option === undefined) return UNKNOWN_TOKEN;
     const spelling = `-${char}`;
     if (option.kind === "option") {

@@ -29,19 +29,21 @@ export interface CompiledScope {
   readonly scopes: readonly CommandInfo[];
   readonly options: readonly OptionLikeInfo[];
   readonly members: readonly Binding[];
-  readonly memberIndex: ReadonlyMap<string, number>;
+  readonly optionIndex: ReadonlyMap<OptionLikeInfo, number> | undefined;
   readonly commandMap: ReadonlyMap<string, CommandInfo | LazyInfo> | undefined;
   readonly fallback: CommandInfo | LazyInfo | undefined;
   readonly path: readonly string[];
   readonly pathStr: string;
   readonly hasDeprecated: boolean;
   readonly validators: readonly ValidatorEntry[];
-  readonly children: WeakMap<CommandInfo, CompiledScope>;
+  children: WeakMap<CommandInfo, CompiledScope> | undefined;
   tablesNone: ScannerTables | undefined;
   tablesRequests: ScannerTables | undefined;
   defaultOwnTables: ScannerTables | undefined;
 }
 
+const EMPTY_PATH: readonly string[] = Object.freeze([]);
+const EMPTY_VALIDATORS: readonly ValidatorEntry[] = Object.freeze([]);
 const rootCache = new WeakMap<CommandInfo, CompiledScope>();
 
 function compileScope(
@@ -54,18 +56,26 @@ function compileScope(
       ? [...parent.options, ...scope.options]
       : parent.options
     : scope.options;
-  const members: Binding[] = [
-    ...options,
-    ...scope.arguments,
-    ...(scope.rest ? [scope.rest] : []),
-  ];
-  const memberIndex = new Map<string, number>();
+  const members: readonly Binding[] =
+    scope.arguments.length === 0 && scope.rest === undefined
+      ? options
+      : [...options, ...scope.arguments, ...(scope.rest ? [scope.rest] : [])];
+  let optionIndex: Map<OptionLikeInfo, number> | undefined;
+  if (options.length > 16) {
+    optionIndex = new Map();
+    for (let i = 0; i < options.length; i++) {
+      optionIndex.set(options[i] as OptionLikeInfo, i);
+    }
+  }
   let hasDeprecated = parent ? parent.hasDeprecated : false;
   if (scope.deprecated !== undefined) hasDeprecated = true;
-  for (let i = 0; i < members.length; i++) {
-    const m = members[i] as Binding;
-    memberIndex.set(m.key, i);
-    if (m.deprecated !== undefined) hasDeprecated = true;
+  if (!hasDeprecated) {
+    for (let i = 0; i < members.length; i++) {
+      if ((members[i] as Binding).deprecated !== undefined) {
+        hasDeprecated = true;
+        break;
+      }
+    }
   }
 
   let commandMap: Map<string, CommandInfo | LazyInfo> | undefined;
@@ -86,19 +96,25 @@ function compileScope(
 
   const path =
     parent === undefined
-      ? []
+      ? EMPTY_PATH
       : scope.name
         ? [...parent.path, scope.name]
         : parent.path;
   const pathStr = path.length === 0 ? "" : path.join(" ");
 
-  const validators: ValidatorEntry[] = parent ? [...parent.validators] : [];
   const check = scope.extensions[validate];
+  let validators: readonly ValidatorEntry[];
   if (typeof check === "function") {
-    validators.push({
+    const entry: ValidatorEntry = {
       depth: scopes.length - 1,
       fn: check as (data: unknown) => unknown,
-    });
+    };
+    validators =
+      parent !== undefined && parent.validators.length > 0
+        ? [...parent.validators, entry]
+        : [entry];
+  } else {
+    validators = parent !== undefined ? parent.validators : EMPTY_VALIDATORS;
   }
 
   return {
@@ -106,14 +122,14 @@ function compileScope(
     scopes,
     options,
     members,
-    memberIndex,
+    optionIndex,
     commandMap,
     fallback,
     path,
     pathStr,
     hasDeprecated,
     validators,
-    children: new WeakMap(),
+    children: undefined,
     tablesNone: undefined,
     tablesRequests: undefined,
     defaultOwnTables: undefined,
@@ -133,6 +149,7 @@ function getChildCompiled(
   parent: CompiledScope,
   child: CommandInfo,
 ): CompiledScope {
+  if (parent.children === undefined) parent.children = new WeakMap();
   let compiled = parent.children.get(child);
   if (compiled === undefined) {
     compiled = compileScope(child, parent);
@@ -365,11 +382,15 @@ function applyOption(
   value: string | boolean,
   spelling: string,
   rejectDuplicates: boolean,
-  memberIndex: ReadonlyMap<string, number>,
+  options: readonly OptionLikeInfo[],
+  optionIndex: ReadonlyMap<OptionLikeInfo, number> | undefined,
   cliValues: unknown[],
   issues: Issue[],
 ): void {
-  const idx = memberIndex.get(option.key) as number;
+  const idx =
+    optionIndex !== undefined
+      ? (optionIndex.get(option) as number)
+      : options.indexOf(option);
   if (option.kind === "count") {
     const prev = cliValues[idx];
     cliValues[idx] = prev === UNSET ? 1 : (prev as number) + 1;
@@ -405,7 +426,8 @@ function bindRange(
   const { longs, shorts, negations, help, version } = tables;
   const policy = compiled.scope.parser;
   const rejectDuplicates = policy.duplicates === "reject";
-  const memberIndex = compiled.memberIndex;
+  const compiledOptions = compiled.options;
+  const optionIndex = compiled.optionIndex;
   const rest = compiled.scope.rest;
   let words: string[] | undefined;
 
@@ -413,7 +435,8 @@ function bindRange(
     const arg = argv[index] as string;
     if (arg === "--") {
       if (rest !== undefined) {
-        const restIdx = memberIndex.get(rest.key) as number;
+        const restIdx =
+          compiledOptions.length + compiled.scope.arguments.length;
         cliValues[restIdx] = argv.slice(index + 1, end);
       } else if (collectWords) {
         words ??= [];
@@ -425,7 +448,7 @@ function bindRange(
       arg.length === 0 ||
       arg.charCodeAt(0) !== 45 ||
       arg === "-" ||
-      (isNegativeNumber(arg) && !shorts.has(arg[1] as string))
+      (isNegativeNumber(arg) && shorts[arg[1] as string] === undefined)
     ) {
       if (collectWords) {
         words ??= [];
@@ -441,8 +464,8 @@ function bindRange(
       const eq = arg.indexOf("=", 2);
       const name = eq === -1 ? arg.slice(2) : arg.slice(2, eq);
       const inline = eq === -1 ? undefined : arg.slice(eq + 1);
-      const direct = longs.get(name);
-      const option = direct ?? negations.get(name);
+      const direct = longs[name];
+      const option = direct ?? negations[name];
       if (option === undefined) {
         const skipped = skipUnknown(
           compiled,
@@ -476,7 +499,8 @@ function bindRange(
           direct !== undefined,
           spelling,
           rejectDuplicates,
-          memberIndex,
+          compiledOptions,
+          optionIndex,
           cliValues,
           issues,
         );
@@ -489,7 +513,8 @@ function bindRange(
           inline,
           spelling,
           rejectDuplicates,
-          memberIndex,
+          compiledOptions,
+          optionIndex,
           cliValues,
           issues,
         );
@@ -512,7 +537,8 @@ function bindRange(
         next,
         spelling,
         rejectDuplicates,
-        memberIndex,
+        compiledOptions,
+        optionIndex,
         cliValues,
         issues,
       );
@@ -555,7 +581,8 @@ function bindRange(
         item.value,
         item.spelling,
         rejectDuplicates,
-        memberIndex,
+        compiledOptions,
+        optionIndex,
         cliValues,
         issues,
       );
