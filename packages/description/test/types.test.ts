@@ -149,6 +149,16 @@ describe("schema inputs", () => {
     const check = () => {
       // @ts-expect-error number input
       option(v.number());
+      // @ts-expect-error optional number is still a number
+      option(v.optional(v.number()));
+      // @ts-expect-error optional number argument
+      argument(v.optional(v.number()));
+      // @ts-expect-error optional string for a list
+      option(v.optional(v.string()), { multiple: true });
+      // @ts-expect-error optional list of numbers
+      option(v.optional(v.array(v.number())), { multiple: true });
+      // @ts-expect-error undefined alone
+      option(v.undefined());
       // @ts-expect-error boolean input
       argument(v.boolean());
       // @ts-expect-error list of numbers

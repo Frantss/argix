@@ -255,7 +255,12 @@ type Literal<S extends string> = S extends unknown
 type RawInput<S extends StandardSchemaV1, Raw> =
   unknown extends StandardSchemaV1.InferInput<S>
     ? unknown
-    : [Extract<StandardSchemaV1.InferInput<S>, Raw>] extends [never]
+    : [
+          Extract<
+            Exclude<StandardSchemaV1.InferInput<S>, undefined>,
+            Exclude<Raw, undefined>
+          >,
+        ] extends [never]
       ? {
           readonly "~input-error": "schema input is incompatible with the raw CLI value";
         }
