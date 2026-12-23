@@ -46,7 +46,7 @@ test("multiselect uses cursor and checkboxes", async () => {
   );
   expect(out).toContain("[space] toggle  [a] all  [n] none  [i] invert");
   expect(out).toContain("❯ ■ Alpha");
-  expect(out).toContain("  □ Beta");
+  expect(out).toContain("  □ Beta\r\n\r\n[space] toggle");
   expect(out).toContain("◇  Many  Alpha");
 });
 
@@ -68,7 +68,7 @@ test("grouped prompts prefix remaining lines with the rail", async () => {
   expect(out).toStartWith("◆  Name\r\n│  ❯");
   expect(out).not.toContain("│  ◇");
   expect(out).toContain("│  ❯ x");
-  expect(out).toContain("│  [enter] submit");
+  expect(out).toContain("│  ❯ x\r\n│  \r\n│  [enter] submit");
   expect(out).toContain("◇  Name  x");
 });
 
