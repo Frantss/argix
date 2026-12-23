@@ -1,4 +1,11 @@
-import type { Issue, OptionLikeInfo, ParserPolicy } from "@argix/describe";
+import {
+  command,
+  flag,
+  type Issue,
+  inspect,
+  type OptionLikeInfo,
+  type ParserPolicy,
+} from "@argix/describe";
 
 export interface OptionToken {
   readonly option: OptionLikeInfo;
@@ -7,6 +14,7 @@ export interface OptionToken {
 }
 
 export type Token =
+  | { readonly kind: "request"; readonly request: "help" | "version" }
   | { readonly kind: "word"; readonly value: string }
   | { readonly kind: "end" }
   | { readonly kind: "unknown" }
@@ -45,9 +53,14 @@ function missing(option: OptionLikeInfo, spelling: string): Token {
   return usage("missing-value", `Option ${spelling} requires a value`, option);
 }
 
+const [helpFlag, versionFlag] = inspect(
+  command({ help: flag({ alias: "h" }), version: flag({ alias: "V" }) }),
+).options;
+
 export function scanner(
   options: readonly OptionLikeInfo[],
   policy: ParserPolicy,
+  requests?: boolean,
 ) {
   const longs = new Map<string, OptionLikeInfo>();
   const shorts = new Map<string, OptionLikeInfo>();
@@ -61,7 +74,15 @@ export function scanner(
       negations.set(`no-${option.name}`, option);
   }
 
-  return (argv: readonly string[], index: number): Token => {
+  if (requests !== undefined) {
+    if (!longs.has("help")) longs.set("help", helpFlag);
+    if (!shorts.has("h")) shorts.set("h", helpFlag);
+    if (requests) {
+      if (!longs.has("version")) longs.set("version", versionFlag);
+      if (!shorts.has("V")) shorts.set("V", versionFlag);
+    }
+  }
+  function scan(argv: readonly string[], index: number): Token {
     const arg = argv[index];
     if (arg === undefined || arg === "--") return { kind: "end" };
     if (!arg.startsWith("-") || arg === "-")
@@ -186,5 +207,17 @@ export function scanner(
       items: [...items, { option, value: next, spelling }],
       consumed: 2,
     };
+  }
+  if (requests === undefined) return scan;
+  return (argv: readonly string[], index: number): Token => {
+    const token = scan(argv, index);
+    if (token.kind === "options") {
+      for (const { option } of token.items) {
+        if (option === helpFlag) return { kind: "request", request: "help" };
+        if (option === versionFlag)
+          return { kind: "request", request: "version" };
+      }
+    }
+    return token;
   };
 }

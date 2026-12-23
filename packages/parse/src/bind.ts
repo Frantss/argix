@@ -65,6 +65,7 @@ function select(
   options: readonly OptionLikeInfo[],
   argv: readonly string[],
   offset: number,
+  version: boolean | undefined,
 ) {
   const fallback =
     scope.defaultCommand === undefined
@@ -74,13 +75,14 @@ function select(
             c.name === scope.defaultCommand ||
             c.aliases.includes(scope.defaultCommand ?? ""),
         );
-  const scan = scanner(options, scope.parser);
+  const scan = scanner(options, scope.parser, version);
   const scanDefault =
     fallback?.kind === "command"
       ? scanner(fallback.options, fallback.parser)
       : undefined;
   for (let index = offset; index < argv.length; ) {
     const token = scan(argv, index);
+    if (token.kind === "request") return { request: token.request };
     if (token.kind === "error") return { issue: token.issue };
     if (
       token.kind === "unknown" &&
@@ -120,11 +122,13 @@ function bindOptions(
   argv: readonly string[],
   inputs: Map<string, unknown>,
   issues: Issue[],
+  version: boolean | undefined,
 ) {
-  const scan = scanner(options, scope.parser);
+  const scan = scanner(options, scope.parser, version);
   const words: string[] = [];
   for (let index = 0; index < argv.length; ) {
     const token = scan(argv, index);
+    if (token.kind === "request") return { words, request: token.request };
     if (token.kind === "end") {
       const tail = argv.slice(index + 1);
       if (scope.rest) inputs.set(scope.rest.key, tail);
@@ -160,10 +164,14 @@ function bindOptions(
       } else inputs.set(key, value);
     }
   }
-  return words;
+  return { words };
 }
 
-export async function bind(root: CommandInfo, argv: readonly string[]) {
+export async function bind(
+  root: CommandInfo,
+  argv: readonly string[],
+  requests?: boolean,
+) {
   const issues: Issue[] = [];
   const inputs = new Map<string, unknown>();
   const scopes = [root];
@@ -173,19 +181,24 @@ export async function bind(root: CommandInfo, argv: readonly string[]) {
   const pendingDefaults = new Set<CommandInfo>();
   let deferred = false;
   while (current.commands.length) {
-    const selected = select(current, options, argv, offset);
+    const selected = select(current, options, argv, offset, requests);
+    if (selected.request)
+      return { scopes, inputs, issues, request: selected.request };
     if (selected.issue) {
       issues.push(selected.issue);
       return { scopes, inputs, issues };
     }
     if (selected.index !== undefined) {
-      bindOptions(
+      const bound = bindOptions(
         current,
         options,
         argv.slice(offset, selected.index),
         inputs,
         issues,
+        requests,
       );
+      if (bound.request)
+        return { scopes, inputs, issues, request: bound.request };
       offset = selected.index + 1;
     }
     const child = selected.child;
@@ -203,13 +216,16 @@ export async function bind(root: CommandInfo, argv: readonly string[]) {
     options.push(...current.options);
     if (deferred) checkScope(current, options);
   }
-  const words = bindOptions(
+  const bound = bindOptions(
     current,
     options,
     argv.slice(offset),
     inputs,
     issues,
+    requests,
   );
+  if (bound.request) return { scopes, inputs, issues, request: bound.request };
+  const words = bound.words;
   let i = 0;
   for (const arg of current.arguments) {
     if (i >= words.length) break;

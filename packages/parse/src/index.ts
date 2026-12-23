@@ -19,6 +19,11 @@ export interface ParseResult<T> {
   readonly sources: Readonly<Partial<Record<Keys<T>, Source>>>;
 }
 
+export type Request<T> =
+  | { readonly kind: "help"; readonly path: readonly string[] }
+  | { readonly kind: "version" }
+  | ({ readonly kind: "data" } & ParseResult<T>);
+
 export type SafeParseResult<T> =
   | ({ readonly success: true } & ParseResult<T>)
   | {
@@ -60,8 +65,14 @@ export async function parse<C extends AnyCommand>(
   argv: readonly string[],
   options: ParseOptions = {},
 ): Promise<ParseResult<InferOutput<C>>> {
+  return resolve<C>(await bind(inspect(cli), argv), options);
+}
+
+async function resolve<C extends AnyCommand>(
+  { scopes, inputs, issues }: Awaited<ReturnType<typeof bind>>,
+  options: ParseOptions,
+): Promise<ParseResult<InferOutput<C>>> {
   const warnings: Issue[] = [];
-  const { scopes, inputs, issues } = await bind(inspect(cli), argv);
   const path: string[] = [];
   for (const scope of scopes) {
     if (scope !== scopes[0] && scope.name) path.push(scope.name);
@@ -113,6 +124,25 @@ export async function parse<C extends AnyCommand>(
     sources: values.sources as ParseResult<InferOutput<C>>["sources"],
     warnings,
   };
+}
+
+export async function parseRequest<C extends AnyCommand>(
+  cli: C,
+  argv: readonly string[],
+  options: ParseOptions = {},
+): Promise<Request<InferOutput<C>>> {
+  const root = inspect(cli);
+  const bound = await bind(root, argv, root.version !== undefined);
+  if (bound.request === "version") return { kind: "version" };
+  if (bound.request === "help")
+    return {
+      kind: "help",
+      path: bound.scopes
+        .slice(1)
+        .flatMap((scope) => (scope.name ? [scope.name] : [])),
+    };
+  const result = await resolve<C>(bound, options);
+  return { kind: "data", ...result };
 }
 
 export async function safeParse<C extends AnyCommand>(
