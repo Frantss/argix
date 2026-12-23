@@ -44,8 +44,8 @@ test("multiselect uses cursor and checkboxes", async () => {
   const out = await capture([" ", "\r"], (t) =>
     t.multiselect(text("Many"), { options }),
   );
-  expect(out).toContain("❯ ☑ Alpha");
-  expect(out).toContain("  ☐ Beta");
+  expect(out).toContain("❯ ■ Alpha");
+  expect(out).toContain("  □ Beta");
   expect(out).toContain("◇  Many  Alpha");
 });
 
@@ -80,5 +80,5 @@ test("ascii mode keeps ascii indicators", async () => {
   expect(out).toContain("> [x] Alpha");
   expect(out).toContain("[ ] Beta");
   expect(out).toContain("ok  Many  Alpha");
-  expect(out).not.toMatch(/[◆◇❯☑☐●○]/);
+  expect(out).not.toMatch(/[◆◇❯■□●○]/);
 });

@@ -125,8 +125,11 @@ async function interact<T>(
   const muted = (v: Text) => host.style("muted", v);
   const pointer = host.unicode ? "❯" : ">";
   const radio = host.unicode && kind === "select";
-  const checked = host.unicode ? "☑ " : "[x] ";
-  const unchecked = host.unicode ? "☐ " : "[ ] ";
+  const bulk = searchable
+    ? { all: "\x01", none: "\x0e", invert: "\x12" }
+    : { all: "a", none: "n", invert: "i" };
+  const checked = host.style("success", host.unicode ? "■ " : "[x] ");
+  const unchecked = muted(host.unicode ? "□ " : "[ ] ");
   const bullet = host.unicode ? "•" : "*";
   const selected = new Map<unknown, Text>();
   let query =
@@ -221,10 +224,18 @@ async function interact<T>(
       );
     }
     if (error) lines.push(host.style("error", error));
+    if (multiple)
+      lines.push(
+        muted(
+          searchable
+            ? "space toggle   ctrl+a all   ctrl+n none   ctrl+r invert"
+            : "space toggle   a all   n none   i invert",
+        ),
+      );
     const action = confirm
       ? "y/n choose"
       : multiple
-        ? "space toggle"
+        ? ""
         : choice || matches.length
           ? host.unicode
             ? "↑↓ move"
@@ -367,19 +378,36 @@ async function interact<T>(
         return { success: false, reason: "interrupted" };
       if (key === "\x1b") return { success: false, reason: "cancelled" };
       const enter = key === "\r" || key === "\n";
+      const bulkKey =
+        multiple &&
+        (key === bulk.all || key === bulk.none || key === bulk.invert);
       if (
+        bulkKey ||
         (enter && !config.multiline) ||
         (key === "\x04" && config.multiline)
       ) {
-        submitted = true;
-        ++revision;
-        clearTimeout(validationTimer);
         if (choice && loading) {
           if (!pending) search(false, true);
           await Promise.race([pending, interrupted]);
         }
         if (cancelled || host.signal.aborted) break;
         if (choice && (failed || (!multiple && cursor < 0))) continue;
+        if (bulkKey) {
+          for (const item of matches) {
+            if (item.disabled) continue;
+            if (
+              key === bulk.none ||
+              (key === bulk.invert && selected.has(item.value))
+            )
+              selected.delete(item.value);
+            else selected.set(item.value, item.label);
+          }
+          change();
+          continue;
+        }
+        submitted = true;
+        ++revision;
+        clearTimeout(validationTimer);
         const result = await Promise.race([validate(), interrupted]);
         if (!result || cancelled || host.signal.aborted) break;
         if (result.issues) {
