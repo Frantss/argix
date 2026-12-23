@@ -1,7 +1,7 @@
 import type { StandardSchemaV1 } from "@standard-schema/spec";
 import type { InteractionResult, PromptHost } from "./runtime.js";
 import type { Text } from "./text.js";
-import { render, text } from "./text.js";
+import { render, text, width } from "./text.js";
 
 export class InteractionCancelled extends Error {
   constructor(readonly reason: "cancelled" | "interrupted" | "unavailable") {
@@ -224,28 +224,35 @@ async function interact<T>(
       );
     }
     if (error) lines.push(host.style("error", error));
-    if (multiple)
-      lines.push(
-        muted(
-          searchable
-            ? "space toggle   ctrl+a all   ctrl+n none   ctrl+r invert"
-            : "space toggle   a all   n none   i invert",
-        ),
+    function hints(...pairs: [string, string][]) {
+      let line: Text = "";
+      for (const [key, action] of pairs) {
+        const hint = text(host.keycap(key), " ", muted(action));
+        const next: Text = line === "" ? hint : text(line, "  ", hint);
+        if (line !== "" && width(next) > host.columns - 4) {
+          lines.push(line);
+          line = hint;
+        } else line = next;
+      }
+      lines.push(line);
+    }
+    const submit: [string, string] = [
+      config.multiline ? "Ctrl+D" : "Enter",
+      "submit",
+    ];
+    const cancel: [string, string] = ["Esc", "cancel"];
+    if (multiple) {
+      hints(
+        ["Space", "toggle"],
+        [searchable ? "Ctrl+A" : "a", "all"],
+        [searchable ? "Ctrl+N" : "n", "none"],
+        [searchable ? "Ctrl+R" : "i", "invert"],
       );
-    const action = confirm
-      ? "y/n choose"
-      : multiple
-        ? ""
-        : choice || matches.length
-          ? host.unicode
-            ? "↑↓ move"
-            : "arrows move"
-          : "";
-    lines.push(
-      muted(
-        `${action ? `${action}   ` : ""}${config.multiline ? "ctrl+d" : "enter"} submit   esc cancel`,
-      ),
-    );
+      hints(submit, cancel);
+    } else if (confirm) hints(["Y/N", "choose"], submit, cancel);
+    else if (choice || matches.length)
+      hints([host.unicode ? "↑↓" : "Arrows", "move"], submit, cancel);
+    else hints(submit, cancel);
     host.draw(lines);
   }
   function populate(items: readonly PromptOption<unknown>[], initial: boolean) {

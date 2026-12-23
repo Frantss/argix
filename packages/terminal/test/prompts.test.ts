@@ -16,6 +16,7 @@ function host(keys: readonly string[], interactive = true) {
     interactive,
     unicode: true,
     columns: 80,
+    keycap: (key) => `[${key}]`,
     keys: async function* () {
       while (position < keys.length) yield keys[position++];
     },

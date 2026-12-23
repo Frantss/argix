@@ -32,6 +32,7 @@ export interface PromptHost {
   readonly interactive: boolean;
   readonly unicode: boolean;
   readonly columns: number;
+  keycap(key: string): Text;
   keys(cancel: Cancel): AsyncIterable<string>;
   draw(lines: readonly Text[]): void;
   finish(line?: Text): void;

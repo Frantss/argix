@@ -38,3 +38,17 @@ export function terminalTheme(env: Runtime["env"]): Theme {
   const background = env.COLORFGBG?.split(";").at(-1);
   return background === "7" || background === "15" ? light : dark;
 }
+
+export function keycapStyle(
+  palette: Theme,
+  colors: boolean,
+): (key: string) => Text {
+  if (!colors) return (key) => `[${key}]`;
+  const codes =
+    palette === dark
+      ? "38;2;237;236;230;48;2;65;67;62"
+      : palette === light
+        ? "38;2;34;35;30;48;2;230;227;216"
+        : "7";
+  return (key) => new StyledText(codes, [` ${key} `]);
+}

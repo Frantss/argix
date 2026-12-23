@@ -8,7 +8,7 @@ import {
 } from "./prompts.js";
 import type { InteractionResult, PromptHost, Runtime } from "./runtime.js";
 import { bold, render, type Text, text, truncate } from "./text.js";
-import { type Theme, terminalTheme } from "./theme.js";
+import { keycapStyle, type Theme, terminalTheme } from "./theme.js";
 
 export interface TerminalOptions extends Partial<Runtime> {
   readonly theme?: Partial<Theme>;
@@ -96,6 +96,7 @@ export function createTerminal(
           (stderr.columns || 80) - (grouped && !unicode ? 3 : 0),
         );
       },
+      keycap: keycapStyle(palette, stderrColors),
       keys: (cancel) => stdin.keys(signal, cancel),
       style: (role, value) => theme[role](value),
       draw(lines) {

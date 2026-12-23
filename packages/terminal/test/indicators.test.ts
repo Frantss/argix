@@ -44,6 +44,7 @@ test("multiselect uses cursor and checkboxes", async () => {
   const out = await capture([" ", "\r"], (t) =>
     t.multiselect(text("Many"), { options }),
   );
+  expect(out).toContain("[Space] toggle  [a] all  [n] none  [i] invert");
   expect(out).toContain("❯ ■ Alpha");
   expect(out).toContain("  □ Beta");
   expect(out).toContain("◇  Many  Alpha");
@@ -67,7 +68,7 @@ test("grouped prompts prefix remaining lines with the rail", async () => {
   expect(out).toStartWith("◆  Name\r\n│  ❯");
   expect(out).not.toContain("│  ◇");
   expect(out).toContain("│  ❯ x");
-  expect(out).toContain("│  enter submit");
+  expect(out).toContain("│  [Enter] submit");
   expect(out).toContain("◇  Name  x");
 });
 
@@ -81,4 +82,28 @@ test("ascii mode keeps ascii indicators", async () => {
   expect(out).toContain("[ ] Beta");
   expect(out).toContain("ok  Many  Alpha");
   expect(out).not.toMatch(/[◆◇❯■□●○]/);
+});
+
+test("keycaps use padded keys with color and brackets without it", async () => {
+  const term = terminal({ keys: ["\r"], env: { COLORTERM: "truecolor" } });
+  await term.multiselect("Targets", { options });
+  expect(term.stderr.text).toContain("48;2;65;67;62m Space \x1b[0m");
+  const basic = terminal({ keys: ["\r"] });
+  await basic.input("Name");
+  expect(basic.stderr.text).toContain("\x1b[7m Enter \x1b[0m");
+  const plain = terminal({ keys: ["\r"], env: { NO_COLOR: "1" }, columns: 26 });
+  await plain.group((g) =>
+    g.multiselect("Targets", { options, searchable: true }),
+  );
+  for (const hint of [
+    "[Space] toggle",
+    "[Ctrl+A] all",
+    "[Ctrl+N] none",
+    "[Ctrl+R] invert",
+    "[Enter] submit",
+    "[Esc] cancel",
+  ]) {
+    expect(plain.stderr.text).toContain(hint);
+  }
+  expect(plain.stderr.text).not.toContain("\x1b[7m");
 });
