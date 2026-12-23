@@ -11,7 +11,8 @@
     "lint": "biome check .",
     "format": "biome format --write .",
     "typecheck": "bun run --filter @argix/description typecheck",
-    "test": "bun test"
+    "test": "bun test",
+    "test:consumer": "bun run build && tsc --target ES2022 --module NodeNext --moduleResolution NodeNext --strict --declaration --emitDeclarationOnly --skipLibCheck false --typeRoots ./dist/consumer/empty-types --outDir ./dist/consumer tests/consumer/cli.ts && bun tests/consumer/cli.ts"
   },
   "devDependencies": {
     "@argix/description": "workspace:*",
