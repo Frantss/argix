@@ -1,0 +1,40 @@
+import type {
+  AnyCommand,
+  Extensions,
+  LazyConfig,
+  MemberDescriptor,
+  MetaConfig,
+  ParserConfig,
+} from "./types.js";
+
+export type Entry =
+  | {
+      readonly key: string;
+      readonly type: "member";
+      readonly member: MemberDescriptor;
+    }
+  | {
+      readonly key: string;
+      readonly type: "command";
+      readonly command: CommandDescriptor;
+    }
+  | {
+      readonly key: string;
+      readonly type: "lazy";
+      readonly lazy: LazyDescriptor;
+    };
+
+export interface CommandDescriptor {
+  readonly entries: readonly Entry[];
+  readonly meta: Readonly<MetaConfig>;
+  readonly parser: Readonly<ParserConfig>;
+  readonly extensions: Extensions;
+  /** Every option spelling declared in this scope or below, mapped to a printable location. */
+  readonly subtree: ReadonlyMap<string, string>;
+}
+
+export interface LazyDescriptor {
+  readonly loader: () => PromiseLike<unknown>;
+  readonly config: Readonly<LazyConfig>;
+  pending: Promise<AnyCommand> | undefined;
+}
