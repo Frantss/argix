@@ -1,10 +1,10 @@
 # Argix
 
-Argix is a TypeScript ESM CLI toolkit. The workspace currently contains `@argix/describe`, which declares and inspects CLI structure. The parser consumes declarations; applications own command execution and effects. See the [project plan](PLAN.md) for scope and sequencing.
+Argix provides two TypeScript ESM libraries: `@argix/describe` declares a CLI and `@argix/parse` interprets its arguments. Applications own command execution and effects. See the [project plan](PLAN.md) for scope and sequencing.
 
 ## Example
 
-After building the workspace, `@argix/describe` is available from the workspace. It is not published yet.
+Build the workspace before running these examples. Both packages are available locally and unpublished.
 
 ```ts
 import { command, flag, inspect, meta } from "@argix/describe";
@@ -22,6 +22,36 @@ if (
   throw new Error("CLI description did not preserve its name and alias");
 }
 ```
+
+## Parse arguments
+
+`@argix/parse` accepts an explicit argument vector. Pass environment variables or configuration values as options when needed. For example, with Valibot:
+
+```ts
+import { command, count, option } from "@argix/describe";
+import { parse } from "@argix/parse";
+import * as v from "valibot";
+
+const port = v.pipe(
+  v.string(),
+  v.toNumber(),
+  v.integer(),
+  v.minValue(1),
+  v.maxValue(65535),
+);
+const cli = command({
+  port: option(v.optional(port, "3000"), { alias: "p", env: "PORT" }),
+  verbose: count({ alias: "v" }),
+});
+
+const { data, sources, warnings } = await parse(cli, ["-vvp8080"], {
+  env: { PORT: "9000" },
+});
+```
+
+Here `data` is `{ port: 8080, verbose: 2 }` and both sources are `"cli"`. Values are selected in order: CLI, injected environment, injected configuration by member key, then the schema or switch default. A default has source `"absent"`. Invalid input fails at the selected source.
+
+Unknown option tokens are ignored. Use `--` to end option parsing. A `rest()` member captures all remaining tokens verbatim; otherwise they count as positional arguments. `parse()` throws `UsageError` for invalid input. `safeParse()` returns a discriminated result with `success` and either `data` and `sources` or `error`. Both paths expose `warnings`.
 
 ## Workspace development
 

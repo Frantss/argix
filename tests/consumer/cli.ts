@@ -35,3 +35,8 @@ if (inspected.name !== "consumer" || nested?.name !== "explicit-nested") {
 if (inferred.command !== "explicit-nested") {
   throw new Error("Consumer inferred output was unexpected");
 }
+
+import { parse } from "@argix/parse";
+export const result = await parse(command({ force: flag() }), ["--force"]);
+if (!result.data.force || result.sources.force !== "cli")
+  throw new Error("Unexpected parse result");

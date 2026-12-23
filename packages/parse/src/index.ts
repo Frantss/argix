@@ -1,0 +1,104 @@
+import {
+  type AnyCommand,
+  type Deprecated,
+  type InferOutput,
+  type Issue,
+  inspect,
+} from "@argix/describe";
+import { bind } from "./bind.js";
+import { type ParseOptions, resolveValues, type Source } from "./values.js";
+
+export type { ParseOptions, Source } from "./values.js";
+
+type Keys<T> = T extends unknown ? keyof T : never;
+export interface ParseResult<T> {
+  readonly data: T;
+  readonly warnings: readonly Issue[];
+  readonly sources: Readonly<Partial<Record<Keys<T>, Source>>>;
+}
+
+export type SafeParseResult<T> =
+  | ({ readonly success: true } & ParseResult<T>)
+  | {
+      readonly success: false;
+      readonly error: UsageError;
+      readonly warnings: readonly Issue[];
+    };
+
+export class UsageError extends Error {
+  readonly issues: readonly Issue[];
+  readonly warnings: readonly Issue[];
+  constructor(issues: readonly Issue[], warnings: readonly Issue[] = []) {
+    super(issues.map((issue) => issue.message).join("\n"));
+    this.name = "UsageError";
+    this.issues = issues;
+    this.warnings = warnings;
+  }
+}
+
+function deprecated(
+  warnings: Issue[],
+  info: Deprecated | undefined,
+  path: string[],
+) {
+  if (!info) return;
+  const replacement = info.replacement
+    ? ` Use ${info.replacement} instead.`
+    : "";
+  warnings.push({
+    code: "deprecated",
+    severity: "warning",
+    path,
+    message: info.message ?? `${path.join(" ")} is deprecated.${replacement}`,
+  });
+}
+
+export async function parse<C extends AnyCommand>(
+  cli: C,
+  argv: readonly string[],
+  options: ParseOptions = {},
+): Promise<ParseResult<InferOutput<C>>> {
+  const warnings: Issue[] = [];
+  const { scopes, inputs, issues } = await bind(inspect(cli), argv);
+  const path: string[] = [];
+  for (const scope of scopes) {
+    if (scope !== scopes[0] && scope.name) path.push(scope.name);
+    deprecated(
+      warnings,
+      scope.deprecated,
+      path.length ? [...path] : [scope.name ?? "command"],
+    );
+  }
+  if (issues.length) throw new UsageError(issues, warnings);
+  const leaf = scopes[scopes.length - 1];
+  const members = [
+    ...scopes.flatMap((scope) => scope.options),
+    ...leaf.arguments,
+    ...(leaf.rest ? [leaf.rest] : []),
+  ];
+  const values = await resolveValues(members, inputs, options);
+  for (const member of members) {
+    if (values.sources[member.key] !== "absent")
+      deprecated(warnings, member.deprecated, [...path, member.key]);
+  }
+  if (values.issues.length) throw new UsageError(values.issues, warnings);
+  if (path.length) values.data.command = path.join(" ");
+  return {
+    data: values.data as InferOutput<C>,
+    sources: values.sources as ParseResult<InferOutput<C>>["sources"],
+    warnings,
+  };
+}
+
+export async function safeParse<C extends AnyCommand>(
+  cli: C,
+  argv: readonly string[],
+  options: ParseOptions = {},
+): Promise<SafeParseResult<InferOutput<C>>> {
+  try {
+    return { success: true, ...(await parse(cli, argv, options)) };
+  } catch (error) {
+    if (!(error instanceof UsageError)) throw error;
+    return { success: false, error, warnings: error.warnings };
+  }
+}
