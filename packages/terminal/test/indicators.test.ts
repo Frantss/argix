@@ -84,13 +84,21 @@ test("ascii mode keeps ascii indicators", async () => {
   expect(out).not.toMatch(/[◆◇❯■□●○]/);
 });
 
-test("keycaps use padded keys with color and brackets without it", async () => {
+test("keycaps use subtle truecolor surfaces and brackets on other terminals", async () => {
   const term = terminal({ keys: ["\r"], env: { COLORTERM: "truecolor" } });
   await term.multiselect("Targets", { options });
-  expect(term.stderr.text).toContain("48;2;65;67;62m Space \x1b[0m");
+  expect(term.stderr.text).toContain(
+    "38;2;206;202;192;48;2;34;36;32m Space \x1b[0m",
+  );
+  const light = terminal({
+    keys: ["\r"],
+    env: { COLORTERM: "24bit", COLORFGBG: "0;15" },
+  });
+  await light.input("Name");
+  expect(light.stderr.text).toContain("38;2;87;87;80;48;2;239;237;229m Enter ");
   const basic = terminal({ keys: ["\r"] });
   await basic.input("Name");
-  expect(basic.stderr.text).toContain("\x1b[7m Enter \x1b[0m");
+  expect(basic.stderr.text).toContain("[Enter]");
   const plain = terminal({ keys: ["\r"], env: { NO_COLOR: "1" }, columns: 26 });
   await plain.group((g) =>
     g.multiselect("Targets", { options, searchable: true }),

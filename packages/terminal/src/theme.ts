@@ -43,12 +43,10 @@ export function keycapStyle(
   palette: Theme,
   colors: boolean,
 ): (key: string) => Text {
-  if (!colors) return (key) => `[${key}]`;
+  if (!colors || palette === defaultTheme) return (key) => `[${key}]`;
   const codes =
-    palette === dark
-      ? "38;2;237;236;230;48;2;65;67;62"
-      : palette === light
-        ? "38;2;34;35;30;48;2;230;227;216"
-        : "7";
+    palette === light
+      ? "38;2;87;87;80;48;2;239;237;229"
+      : "38;2;206;202;192;48;2;34;36;32";
   return (key) => new StyledText(codes, [` ${key} `]);
 }
