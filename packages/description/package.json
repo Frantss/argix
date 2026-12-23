@@ -2,6 +2,18 @@
   "name": "@argix/description",
   "version": "0.1.0",
   "private": false,
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/Frantss/argix.git",
+    "directory": "packages/description"
+  },
+  "homepage": "https://github.com/Frantss/argix/tree/main/packages/description",
+  "bugs": {
+    "url": "https://github.com/Frantss/argix/issues"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
   "type": "module",
   "sideEffects": false,
   "files": [
