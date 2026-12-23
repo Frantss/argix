@@ -6,7 +6,6 @@ import type {
   ArgumentConfig,
   Count,
   CountConfig,
-  Empty,
   Flag,
   FlagConfig,
   ListSchema,
@@ -85,7 +84,10 @@ export function argument(
 
 export function option<
   S extends StandardSchemaV1,
-  const C extends OptionConfig & { readonly multiple?: false } = Empty,
+  const C extends OptionConfig & { readonly multiple?: false } = Record<
+    never,
+    never
+  >,
 >(schema: ScalarSchema<S>, config?: C): Option<Infer<S>, NoInfer<C>>;
 export function option<
   S extends StandardSchemaV1,
@@ -95,13 +97,13 @@ export function option(schema: StandardSchemaV1, config: object = {}): unknown {
   return make("option", schema, config);
 }
 
-export function flag<const C extends FlagConfig = Empty>(
+export function flag<const C extends FlagConfig = Record<never, never>>(
   config?: C,
 ): Flag<NoInfer<C>> {
   return make("flag", undefined, config ?? {}) as Flag<NoInfer<C>>;
 }
 
-export function count<const C extends CountConfig = Empty>(
+export function count<const C extends CountConfig = Record<never, never>>(
   config?: C,
 ): Count<NoInfer<C>> {
   return make("count", undefined, config ?? {}) as Count<NoInfer<C>>;
