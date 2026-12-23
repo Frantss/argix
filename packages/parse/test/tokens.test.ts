@@ -30,6 +30,9 @@ const policy: ParserPolicy = {
   shortGroups: true,
   shortAttachedValues: true,
   duplicates: "last",
+  unknownOptions: "ignore",
+  optionPlacement: "scoped",
+  optionValues: "safe",
 };
 
 function run(argv: string[], p: Partial<ParserPolicy> = {}, opts = options) {

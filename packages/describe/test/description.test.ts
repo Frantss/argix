@@ -78,6 +78,9 @@ describe("inspect", () => {
       shortGroups: true,
       shortAttachedValues: true,
       duplicates: "last",
+      unknownOptions: "ignore",
+      optionPlacement: "scoped",
+      optionValues: "safe",
     });
     expect(Object.isFrozen(info)).toBe(true);
     expect(inspect(cli)).toBe(info);
@@ -118,11 +121,17 @@ describe("inspect", () => {
       shortGroups: false,
       shortAttachedValues: true,
       duplicates: "reject",
+      unknownOptions: "ignore",
+      optionPlacement: "scoped",
+      optionValues: "safe",
     });
     expect((info.commands[0] as { parser: unknown }).parser).toEqual({
       shortGroups: true,
       shortAttachedValues: true,
       duplicates: "reject",
+      unknownOptions: "ignore",
+      optionPlacement: "scoped",
+      optionValues: "safe",
     });
   });
 
@@ -380,6 +389,27 @@ describe("eager definition errors", () => {
     ).toEqual(["invalid-parser"]);
   });
 
+  test("anywhere placement rejects inconsistent eager option arity but skips lazy commands", () => {
+    expect(
+      definitionIssues(() =>
+        loose({
+          ...parser({ optionPlacement: "anywhere" }),
+          child: loose({ value: option(str, { alias: "x" }) }),
+          sibling: loose({ other: flag({ alias: "x" }) }),
+        }),
+      ),
+    ).toEqual(["inconsistent-option-arity"]);
+    expect(() =>
+      loose({
+        ...parser({ optionPlacement: "anywhere" }),
+        child: lazy(
+          async () => loose({ value: option(str, { alias: "x" }) }) as never,
+        ),
+        x: flag(),
+      }),
+    ).not.toThrow();
+  });
+
   test("env", () => {
     expect(
       definitionIssues(() =>
@@ -433,7 +463,7 @@ test("effective request settings follow eager and lazy paths without leaking bet
   expect(second.help?.aliases).toEqual(["h"]);
 });
 
-test("rejects ambiguous or malformed built-ins", () => {
+test("rejects ambiguous or malformed built-ins and invalid policies", () => {
   expect(() => version("")).toThrow(DefinitionError);
   expect(() => help({ alias: "--help" })).toThrow(DefinitionError);
   expect(() =>
@@ -441,4 +471,9 @@ test("rejects ambiguous or malformed built-ins", () => {
       command({ ...help({ alias: "v" }), ...version("1", { alias: "v" }) }),
     ),
   ).toThrow(DefinitionError);
+  for (const key of ["unknownOptions", "optionPlacement", "optionValues"]) {
+    expect(() => command({ ...parser({ [key]: "invalid" }) })).toThrow(
+      DefinitionError,
+    );
+  }
 });

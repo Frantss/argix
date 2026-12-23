@@ -108,6 +108,9 @@ const defaultPolicy: ParserPolicy = Object.freeze({
   shortGroups: true,
   shortAttachedValues: true,
   duplicates: "last",
+  unknownOptions: "ignore",
+  optionPlacement: "scoped",
+  optionValues: "safe",
 });
 
 const EMPTY_ARGS: readonly ArgumentInfo[] = Object.freeze([]);
@@ -296,13 +299,19 @@ function describe(
   const parser: ParserPolicy =
     dp.shortGroups === undefined &&
     dp.shortAttachedValues === undefined &&
-    dp.duplicates === undefined
+    dp.duplicates === undefined &&
+    dp.unknownOptions === undefined &&
+    dp.optionPlacement === undefined &&
+    dp.optionValues === undefined
       ? inherited
       : Object.freeze({
           shortGroups: dp.shortGroups ?? inherited.shortGroups,
           shortAttachedValues:
             dp.shortAttachedValues ?? inherited.shortAttachedValues,
           duplicates: dp.duplicates ?? inherited.duplicates,
+          unknownOptions: dp.unknownOptions ?? inherited.unknownOptions,
+          optionPlacement: dp.optionPlacement ?? inherited.optionPlacement,
+          optionValues: dp.optionValues ?? inherited.optionValues,
         });
 
   let args: ArgumentInfo[] | undefined;

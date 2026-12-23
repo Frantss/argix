@@ -75,7 +75,9 @@ export function isNegativeNumber(token: string): boolean {
 export function isValueToken(
   token: string,
   shorts: ReadonlyMap<string, unknown>,
+  values: ParserPolicy["optionValues"] = "safe",
 ): boolean {
+  if (values === "next") return true;
   if (token.length === 0 || token.charCodeAt(0) !== 45 || token === "-") {
     return true;
   }
@@ -231,7 +233,10 @@ export function scanWithTables(
         consumed: 1,
       };
     }
-    if (next === undefined || !isValueToken(next, shorts)) {
+    if (
+      next === undefined ||
+      !isValueToken(next, shorts, policy.optionValues)
+    ) {
       return missing(option, spelling);
     }
     return {
@@ -315,7 +320,7 @@ export function scanWithTables(
     return { kind: "options", items, consumed: 1 };
   }
 
-  if (next === undefined || !isValueToken(next, shorts)) {
+  if (next === undefined || !isValueToken(next, shorts, policy.optionValues)) {
     return missing(valueOption, valueSpelling);
   }
   items.push({ option: valueOption, value: next, spelling: valueSpelling });

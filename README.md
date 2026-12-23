@@ -53,9 +53,28 @@ const { data, sources, warnings } = await parse(cli, ["-vvp8080"], {
 
 Here `data` is `{ port: 8080, verbose: 2 }` and both sources are `"cli"`. Values are selected in order: CLI, injected environment, injected configuration by member key, then the schema or switch default. A default has source `"absent"`. Invalid input fails at the selected source.
 
-Commands resolve to their canonical space-separated path in `data.command`. For example, `inspect coupling` returns the leaf values alongside inherited options. Put command-specific options after the command name. An implicit default command accepts its own options directly. Lazy commands load only on selection.
+Commands resolve to their canonical space-separated path in `data.command`. For example, `inspect coupling` returns the leaf values alongside inherited options. By default, put command-specific options after the command name. An implicit default command accepts its own options directly. Lazy commands load only on selection.
 
-Unknown option tokens are ignored. Use `--` to end option parsing. A `rest()` member captures all remaining tokens verbatim; otherwise they count as positional arguments. `parse()` throws `UsageError` for invalid input. `safeParse()` returns a discriminated result with `success` and either `data` and `sources` or `error`. Both paths expose `warnings`.
+By default, Argix ignores unknown option tokens. Use `--` to end option parsing. A `rest()` member captures all remaining tokens verbatim; otherwise they count as positional arguments. `parse()` throws `UsageError` for invalid input. `safeParse()` returns a discriminated result with `success` and either `data` and `sources` or `error`. Both paths expose `warnings`.
+
+### Option policies
+
+Use `parser()` from `@argix/describe` to change how a command reads options. These settings are independent.
+
+```ts
+const cli = command({
+  ...parser({
+    unknownOptions: "reject",
+    optionPlacement: "anywhere",
+    optionValues: "next",
+  }),
+  serve: command({ port: option(port) }),
+});
+```
+
+- `unknownOptions` defaults to `"ignore"`. Use `"reject"` to report typos and options outside the selected command.
+- `optionPlacement` defaults to `"scoped"`. With `"anywhere"`, `--port 8080 serve` selects `serve` and binds its port. Argix can look ahead through eagerly declared commands. Use a lazy command's name before its local options so the parser can load its definition.
+- `optionValues` defaults to `"safe"`. With `"next"`, a value-taking option consumes the next token even when it looks like a switch. For example, `--ref -odd` sets `ref` to `-odd`. In either mode, `--ref=-odd` makes the value explicit.
 
 ## Cross-field validation
 

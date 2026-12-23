@@ -226,6 +226,80 @@ function error(code: string, message: string, path: string[] = []): Issue {
   return { code, severity: "error", message, path };
 }
 
+interface Located {
+  readonly span: number;
+  readonly owner: string | undefined;
+  readonly lazy: boolean;
+}
+
+const LOCAL: Located = { span: 1, owner: undefined, lazy: false };
+
+function locate(
+  compiled: CompiledScope,
+  argv: readonly string[],
+  index: number,
+  end: number,
+  requests: boolean,
+): Located {
+  const policy = compiled.scope.parser;
+  const wide = policy.optionPlacement === "anywhere";
+  if (!wide && policy.unknownOptions !== "reject") return LOCAL;
+  let lazy = false;
+  const visit = (from: CompiledScope): Located | undefined => {
+    const commands = from.scope.commands;
+    for (let i = 0; i < commands.length; i++) {
+      const child = commands[i] as CommandInfo | LazyInfo;
+      if (child.kind === "lazy") {
+        lazy = true;
+        continue;
+      }
+      const next = getChildCompiled(from, child);
+      const token = scanWithTables(
+        getTables(next, requests),
+        child.parser,
+        argv,
+        index,
+        end,
+      );
+      if (token.kind === "options") {
+        return {
+          span: wide ? token.consumed : 1,
+          owner: next.pathStr,
+          lazy: false,
+        };
+      }
+      if (token.kind === "error" || token.kind === "request") {
+        return { span: 1, owner: next.pathStr, lazy: false };
+      }
+      const deeper = visit(next);
+      if (deeper !== undefined) return deeper;
+    }
+    return undefined;
+  };
+  const found = visit(compiled);
+  if (found !== undefined) return found;
+  return wide && lazy ? { span: 1, owner: undefined, lazy: true } : LOCAL;
+}
+
+function deferrable(compiled: CompiledScope, located: Located): boolean {
+  return (
+    compiled.scope.parser.optionPlacement === "anywhere" &&
+    (located.owner !== undefined || located.lazy)
+  );
+}
+
+function unknownOption(arg: string, located: Located): Issue {
+  const spelling =
+    arg.startsWith("--") && arg.length > 2
+      ? `--${arg.slice(2).split("=", 1)[0]}`
+      : arg;
+  const where =
+    located.owner !== undefined
+      ? ` here; it belongs to '${located.owner}' and must follow it`
+      : "";
+  return error("unknown-option", `Unknown option '${spelling}'${where}`);
+}
+
 function select(
   compiled: CompiledScope,
   argv: readonly string[],
@@ -235,7 +309,10 @@ function select(
   const { scope, fallback, commandMap } = compiled;
   const tables = getTables(compiled, requests);
   const policy = scope.parser;
-  const defaultTables = getDefaultOwnTables(compiled);
+  const defaultTables =
+    policy.optionPlacement === "scoped"
+      ? getDefaultOwnTables(compiled)
+      : undefined;
   const defaultPolicy =
     fallback?.kind === "command" ? fallback.parser : undefined;
 
@@ -243,14 +320,24 @@ function select(
     const token = scanWithTables(tables, policy, argv, index);
     if (token.kind === "request") return { request: token.request };
     if (token.kind === "error") return { issue: token.issue };
-    if (
-      token.kind === "unknown" &&
-      defaultTables !== undefined &&
-      defaultPolicy !== undefined &&
-      scanWithTables(defaultTables, defaultPolicy, argv, index).kind !==
-        "unknown"
-    ) {
-      break;
+    let step = 1;
+    if (token.kind === "unknown") {
+      if (
+        defaultTables !== undefined &&
+        defaultPolicy !== undefined &&
+        scanWithTables(defaultTables, defaultPolicy, argv, index).kind !==
+          "unknown"
+      ) {
+        break;
+      }
+      const located = locate(compiled, argv, index, argv.length, requests);
+      if (!deferrable(compiled, located)) {
+        if (policy.unknownOptions === "reject") {
+          return {
+            issue: unknownOption(argv[index] as string, located),
+          };
+        }
+      } else step = located.span;
     }
     if (token.kind === "end") break;
     if (token.kind === "word") {
@@ -267,7 +354,7 @@ function select(
         },
       };
     }
-    index += token.kind === "options" ? token.consumed : 1;
+    index += token.kind === "options" ? token.consumed : step;
   }
   if (fallback !== undefined) return { child: fallback, index: undefined };
   return { issue: error("missing-command", "Expected a command") };
@@ -312,6 +399,7 @@ function bindRange(
   issues: Issue[],
   requests: boolean,
   collectWords: boolean,
+  pending: number[],
 ): { words: string[] | undefined; request?: "help" | "version" } {
   const tables = getTables(compiled, requests);
   const { longs, shorts, negations, help, version } = tables;
@@ -356,7 +444,17 @@ function bindRange(
       const direct = longs.get(name);
       const option = direct ?? negations.get(name);
       if (option === undefined) {
-        index++;
+        const skipped = skipUnknown(
+          compiled,
+          argv,
+          index,
+          end,
+          requests,
+          pending,
+          issues,
+        );
+        if (skipped < 0) break;
+        index = skipped;
         continue;
       }
       const spelling = eq === -1 ? arg : `--${name}`;
@@ -371,10 +469,8 @@ function bindRange(
           );
           break;
         }
-        {
-          if (option === help) return { words, request: "help" };
-          if (option === version) return { words, request: "version" };
-        }
+        if (option === help) return { words, request: "help" };
+        if (option === version) return { words, request: "version" };
         applyOption(
           option,
           direct !== undefined,
@@ -400,7 +496,10 @@ function bindRange(
         index++;
         continue;
       }
-      if (next === undefined || !isValueToken(next, shorts)) {
+      if (
+        next === undefined ||
+        !isValueToken(next, shorts, policy.optionValues)
+      ) {
         issues.push(
           error("missing-value", `Option ${spelling} requires a value`, [
             option.key,
@@ -428,6 +527,20 @@ function bindRange(
       issues.push(token.issue);
       break;
     }
+    if (token.kind === "unknown") {
+      const skipped = skipUnknown(
+        compiled,
+        argv,
+        index,
+        end,
+        requests,
+        pending,
+        issues,
+      );
+      if (skipped < 0) break;
+      index = skipped;
+      continue;
+    }
     if (token.kind !== "options") {
       index++;
       continue;
@@ -449,6 +562,55 @@ function bindRange(
     }
   }
   return { words };
+}
+
+function skipUnknown(
+  compiled: CompiledScope,
+  argv: readonly string[],
+  index: number,
+  end: number,
+  requests: boolean,
+  pending: number[],
+  issues: Issue[],
+): number {
+  const located = locate(compiled, argv, index, end, requests);
+  if (deferrable(compiled, located)) {
+    pending.push(index, index + located.span);
+    return index + located.span;
+  }
+  if (compiled.scope.parser.unknownOptions === "reject") {
+    issues.push(unknownOption(argv[index] as string, located));
+    return -1;
+  }
+  return index + 1;
+}
+
+function adoptPending(
+  compiled: CompiledScope,
+  argv: readonly string[],
+  pending: number[],
+  cliValues: unknown[],
+  issues: Issue[],
+  requests: boolean,
+): "help" | "version" | undefined {
+  if (pending.length === 0) return undefined;
+  const spans = pending.splice(0, pending.length);
+  for (let i = 0; i < spans.length; i += 2) {
+    const bound = bindRange(
+      compiled,
+      argv,
+      spans[i] as number,
+      spans[i + 1] as number,
+      cliValues,
+      issues,
+      requests,
+      false,
+      pending,
+    );
+    if (bound.request !== undefined) return bound.request;
+    if (issues.length > 0) return undefined;
+  }
+  return undefined;
 }
 
 export interface BindResult {
@@ -476,7 +638,7 @@ export function bind(
   const cliValues: unknown[] = new Array(compiled.members.length).fill(UNSET);
 
   if (compiled.scope.commands.length === 0) {
-    return finishLeaf(compiled, argv, 0, cliValues, issues, requests);
+    return finishLeaf(compiled, argv, 0, cliValues, issues, requests, []);
   }
 
   return bindTree(
@@ -488,7 +650,30 @@ export function bind(
     requests,
     undefined,
     false,
+    [],
   );
+}
+
+function enter(
+  compiled: CompiledScope,
+  argv: readonly string[],
+  cliValues: unknown[],
+  issues: Issue[],
+  requests: boolean,
+  pending: number[],
+): BindResult | undefined {
+  ensureCliValuesSize(cliValues, compiled.members.length);
+  const request = adoptPending(
+    compiled,
+    argv,
+    pending,
+    cliValues,
+    issues,
+    requests,
+  );
+  if (request !== undefined) return { compiled, cliValues, issues, request };
+  if (issues.length > 0) return { compiled, cliValues, issues };
+  return undefined;
 }
 
 function bindTree(
@@ -500,6 +685,7 @@ function bindTree(
   requests: boolean,
   pendingDefaults: Set<CommandInfo> | undefined,
   deferred: boolean,
+  pending: number[],
 ): BindResult | Promise<BindResult> {
   while (compiled.scope.commands.length > 0) {
     const selected = select(compiled, argv, offset, requests);
@@ -520,10 +706,12 @@ function bindTree(
         issues,
         requests,
         false,
+        pending,
       );
       if (bound.request !== undefined) {
         return { compiled, cliValues, issues, request: bound.request };
       }
+      if (issues.length > 0) return { compiled, cliValues, issues };
       offset = selected.index + 1;
       pendingDefaults?.clear();
     }
@@ -542,7 +730,15 @@ function bindTree(
         }
         const nextCompiled = getChildCompiled(compiled, resolvedChild);
         checkScope(resolvedChild, nextCompiled.options);
-        ensureCliValuesSize(cliValues, nextCompiled.members.length);
+        const early = enter(
+          nextCompiled,
+          argv,
+          cliValues,
+          issues,
+          requests,
+          pending,
+        );
+        if (early !== undefined) return early;
         return bindTree(
           nextCompiled,
           argv,
@@ -552,14 +748,24 @@ function bindTree(
           requests,
           defaults,
           true,
+          pending,
         );
       });
     }
     compiled = getChildCompiled(compiled, child);
     if (deferred) checkScope(child, compiled.options);
-    ensureCliValuesSize(cliValues, compiled.members.length);
+    const early = enter(compiled, argv, cliValues, issues, requests, pending);
+    if (early !== undefined) return early;
   }
-  return finishLeaf(compiled, argv, offset, cliValues, issues, requests);
+  return finishLeaf(
+    compiled,
+    argv,
+    offset,
+    cliValues,
+    issues,
+    requests,
+    pending,
+  );
 }
 
 function finishLeaf(
@@ -569,6 +775,7 @@ function finishLeaf(
   cliValues: unknown[],
   issues: Issue[],
   requests: boolean,
+  pending: number[],
 ): BindResult {
   const bound = bindRange(
     compiled,
@@ -579,9 +786,19 @@ function finishLeaf(
     issues,
     requests,
     true,
+    pending,
   );
   if (bound.request !== undefined) {
     return { compiled, cliValues, issues, request: bound.request };
+  }
+  if (
+    pending.length > 0 &&
+    issues.length === 0 &&
+    compiled.scope.parser.unknownOptions === "reject"
+  ) {
+    for (let i = 0; i < pending.length; i += 2) {
+      issues.push(unknownOption(argv[pending[i] as number] as string, LOCAL));
+    }
   }
   const words = bound.words;
   if (words !== undefined && words.length > 0) {

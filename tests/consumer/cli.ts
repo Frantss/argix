@@ -17,6 +17,9 @@ export const cli = command({
   ...version("2.0", { alias: "v" }),
   ...parser({
     shortGroups: false,
+    unknownOptions: "reject",
+    optionPlacement: "anywhere",
+    optionValues: "next",
   }),
   verbose: flag(),
   [validate](data) {
@@ -48,7 +51,7 @@ if (inferred.command !== "explicit-nested") {
   throw new Error("Consumer inferred output was unexpected");
 }
 
-export const result = await parse(cli, ["explicit-nested", "--force"]);
+export const result = await parse(cli, ["--force", "explicit-nested"]);
 if (!result.data.force || result.sources.force !== "cli")
   throw new Error("Unexpected parse result");
 

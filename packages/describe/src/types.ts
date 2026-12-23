@@ -72,12 +72,18 @@ export interface ParserConfig {
   readonly shortGroups?: boolean;
   readonly shortAttachedValues?: boolean;
   readonly duplicates?: DuplicatePolicy;
+  readonly unknownOptions?: "ignore" | "reject";
+  readonly optionPlacement?: "scoped" | "anywhere";
+  readonly optionValues?: "safe" | "next";
 }
 
 export interface ParserPolicy {
   readonly shortGroups: boolean;
   readonly shortAttachedValues: boolean;
   readonly duplicates: DuplicatePolicy;
+  readonly unknownOptions: "ignore" | "reject";
+  readonly optionPlacement: "scoped" | "anywhere";
+  readonly optionValues: "safe" | "next";
 }
 
 export interface HelpConfig {

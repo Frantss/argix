@@ -341,6 +341,38 @@ export function command<const M extends Members>(
 
   if (issues.length > 0) throw new DefinitionError(issues);
 
+  if (parser.optionPlacement === "anywhere") {
+    const arities = new Map<string, boolean>();
+    const collect = (items: readonly Entry[]): void => {
+      for (const entry of items) {
+        if (entry.type === "lazy") continue;
+        if (entry.type === "command") {
+          collect(entry.command.entries);
+          continue;
+        }
+        const kind = entry.member.kind;
+        if (kind !== "option" && kind !== "flag" && kind !== "count") continue;
+        for (const spelling of spellingsOf(entry.key, entry.member)) {
+          const takesValue = kind === "option";
+          const previous = arities.get(spelling);
+          if (previous !== undefined && previous !== takesValue) {
+            issues.push(
+              error(
+                "inconsistent-option-arity",
+                `${spelling} has inconsistent token arity among eager descendants`,
+                [entry.key],
+              ),
+            );
+          } else {
+            arities.set(spelling, takesValue);
+          }
+        }
+      }
+    };
+    collect(entries);
+    if (issues.length > 0) throw new DefinitionError(issues);
+  }
+
   return Object.freeze({
     [commandTag]: Object.freeze({
       entries: Object.freeze(entries),
@@ -452,6 +484,19 @@ function checkMeta(
         "examples",
       ]),
     );
+  }
+  for (const [key, a, b] of [
+    ["unknownOptions", "ignore", "reject"],
+    ["optionPlacement", "scoped", "anywhere"],
+    ["optionValues", "safe", "next"],
+  ] as const) {
+    const value = parser[key];
+    if (value !== undefined && value !== a && value !== b)
+      issues.push(
+        error("invalid-parser", `parser ${key} must be "${a}" or "${b}"`, [
+          key,
+        ]),
+      );
   }
   if (
     parser.duplicates !== undefined &&

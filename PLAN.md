@@ -29,7 +29,7 @@ Argix is a Bun workspace for development (dependencies, linting, formatting and 
    - Share request recognition through `parseRequest`. Treat requiredness and default annotations as presentation hints. Never run a schema to generate help.
 
 5. **Integration and release readiness**
-   - Migrate the Aegeus argument definitions to Argix before the first release and compare behavior against the existing CLI and tests.
+   - Use Aegeus as a consumer of the current Argix API. Pass raw argv to the runner, dispatch on inferred command paths and generate help from the command tree.
    - Add shell completion and broader interoperability only after the description contract is stable. Treat these as follow-on work, not prerequisites for the initial libraries.
 
 ## Verification gates
@@ -38,7 +38,7 @@ Argix is a Bun workspace for development (dependencies, linting, formatting and 
 - **Description:** fixtures round-trip through the normalized projection; lazy metadata can be inspected without loading definitions; runtime-only values are not accidentally exported; interoperability assessment is documented with evidence and explicit limitations.
 - **Parser:** unit and conformance tests cover the agreed contract; type tests check inferred command outputs; tests run without a real process or terminal.
 - **Terminal:** snapshot or golden tests cover help and diagnostics, including nested and lazy commands; prompt behavior is tested independently.
-- **Aegeus integration:** existing behavior and tests pass after migration, with differences either resolved or explicitly accepted before release.
+- **Aegeus integration:** the CLI tests cover the current grammar and domain behavior directly. Remove compatibility adapters when the API changes.
 - **Release:** workspace lint, format check, typecheck, tests and package builds pass; published exports work in a clean consumer fixture without Bun runtime assumptions.
 
 ## Portable description field mapping

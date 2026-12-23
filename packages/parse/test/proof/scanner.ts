@@ -12,7 +12,7 @@ function scannerSteps(source: string, bind: string) {
       body,
     );
   const paths = body.split(
-    /if \(next === undefined \|\| !isValueToken\(next, shorts\)\) \{\s*return missing\([^;]+\);\s*\}/,
+    /if \(\s*next === undefined \|\|\s*!isValueToken\(next, shorts, policy\.optionValues\)\s*\) \{\s*return missing\([^;]+\);\s*\}/,
   );
   if (
     !lookahead ||
@@ -36,8 +36,23 @@ function scannerSteps(source: string, bind: string) {
   if (
     !fastStep ||
     !fast.includes(lookahead[0]) ||
-    !fast.includes("if (next === undefined || !isValueToken(next, shorts))") ||
-    fast.match(/index\+\+;\s*continue;/g)?.length !== 4
+    !/if \(\s*next === undefined \|\|\s*!isValueToken\(next, shorts, policy\.optionValues\)\s*\)/.test(
+      fast,
+    ) ||
+    fast.match(/index\+\+;\s*continue;/g)?.length !== 3 ||
+    !fast.includes("index = skipped;") ||
+    !bind.includes("span: wide ? token.consumed : 1,") ||
+    !bind.includes("pending.push(index, index + located.span);") ||
+    !bind.includes("else step = located.span;") ||
+    !bind.includes(
+      'index += token.kind === "options" ? token.consumed : step;',
+    ) ||
+    Array.from(
+      bind.matchAll(/\bspan: (?!number)([^,}\n]+)/g),
+      (m) => m[1],
+    ).some((span) => span !== "1" && span !== "wide ? token.consumed : 1") ||
+    !bind.includes("return index + located.span;") ||
+    !bind.includes("return index + 1;")
   )
     throw new Error("Review the long-option fast path");
   return {
