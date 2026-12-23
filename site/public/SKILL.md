@@ -1,5 +1,4 @@
 ---
-
 name: argix
 description: Build or extend TypeScript command-line tools with Argix. Use for command declarations, typed arguments, validation, generated help, terminal output and CLI tests.
 ---

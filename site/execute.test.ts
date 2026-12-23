@@ -1,4 +1,4 @@
-import { expect, test } from "bun:test";
+import { expect, test } from "vite-plus/test";
 import { declaration } from "./describe";
 import { examples } from "./examples";
 import { execute } from "./execute";

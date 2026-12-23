@@ -4,15 +4,26 @@ export default defineConfig({
   fmt: {
     printWidth: 80,
     sortPackageJson: false,
-    ignorePatterns: ["dist/**", "pnpm-lock.yaml"],
+    ignorePatterns: [
+      "dist/**",
+      "site/dist/**",
+      "site/.tanstack/**",
+      "site/src/routeTree.gen.ts",
+      "pnpm-lock.yaml",
+    ],
   },
   lint: {
-    ignorePatterns: ["dist/**"],
+    ignorePatterns: [
+      "dist/**",
+      "site/dist/**",
+      "site/.tanstack/**",
+      "site/src/routeTree.gen.ts",
+    ],
     options: {
       typeAware: true,
     },
   },
   test: {
-    include: ["packages/*/test/**/*.test.ts"],
+    include: ["packages/*/test/**/*.test.ts", "site/*.test.ts"],
   },
 });

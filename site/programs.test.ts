@@ -1,4 +1,5 @@
-import { expect, test } from "bun:test";
+import { readFile } from "node:fs/promises";
+import { expect, test } from "vite-plus/test";
 import { terminal } from "@argix/terminal/memory";
 import { describe } from "./describe";
 import { routes } from "./docs";
@@ -71,9 +72,10 @@ test("every guide destination has a route", () => {
 });
 test("cookbook declarations, prompts and handlers run together", async () => {
   for (const key of Object.keys(books) as (keyof typeof books)[]) {
-    const file = await Bun.file(
+    const file = await readFile(
       new URL(`./programs/${key}.ts`, import.meta.url),
-    ).text();
+      "utf8",
+    );
     const source = file.match(/export const cli = ([\s\S]*?);\n\n/)?.[1];
     if (!source) throw Error(key);
     expect(describe(source).name).toBeTruthy();

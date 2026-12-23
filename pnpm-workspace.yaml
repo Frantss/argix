@@ -1,6 +1,7 @@
 packages:
   - packages/*
   - bench
+  - site
 
 catalog:
   vite: npm:@voidzero-dev/vite-plus-core@8.4.4001

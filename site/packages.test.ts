@@ -1,4 +1,4 @@
-import { expect, test } from "bun:test";
+import { expect, test } from "vite-plus/test";
 import { demo } from "./packages";
 
 test("the demo retries invalid ports and uses both answers", async () => {

@@ -1,4 +1,4 @@
-import { expect, test } from "bun:test";
+import { expect, test } from "vite-plus/test";
 import { command, count, flag } from "@argix/describe";
 import { parse } from "@argix/parse";
 import { help } from "@argix/runner";

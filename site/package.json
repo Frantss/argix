@@ -1,0 +1,37 @@
+{
+  "name": "argix-site",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vp dev",
+    "docs:build": "vp build",
+    "typecheck": "vp build && tsc --noEmit -p tsconfig.json"
+  },
+  "devDependencies": {
+    "@argix/describe": "workspace:*",
+    "@argix/parse": "workspace:*",
+    "@argix/runner": "workspace:*",
+    "@argix/terminal": "workspace:*",
+    "@codemirror/commands": "^6.11.2",
+    "@codemirror/lang-javascript": "^6.2.5",
+    "@codemirror/language": "^6.13.1",
+    "@codemirror/view": "^6.44.4",
+    "@fontsource-variable/geist": "^5.3.1",
+    "@fontsource/ibm-plex-mono": "^5.3.2",
+    "@lezer/highlight": "^1.2.5",
+    "@solidjs/vite-plugin": "3.0.1",
+    "@solidjs/web": "2.0.6",
+    "@tailwindcss/vite": "4.3.5",
+    "@tanstack/solid-router": "2.0.0-rc.12",
+    "@tanstack/solid-start": "2.0.0-rc.12",
+    "@types/node": "^26",
+    "acorn": "^8.19.2",
+    "solid-js": "2.0.6",
+    "tailwindcss": "4.3.5",
+    "tla-ts": "0.0.24",
+    "typescript": "^5.9.3",
+    "valibot": "^1.2.0",
+    "vite": "catalog:",
+    "vite-plus": "catalog:"
+  }
+}

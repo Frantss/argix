@@ -9,7 +9,7 @@
     "noEmit": true,
     "jsx": "preserve",
     "jsxImportSource": "@solidjs/web",
-    "types": ["bun", "vite/client"]
+    "types": ["node", "vite/client"]
   },
   "include": ["./*.ts", "src"]
 }
