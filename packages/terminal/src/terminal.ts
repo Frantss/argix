@@ -6,12 +6,7 @@ import {
   type Prompts,
   prompts,
 } from "./prompts.js";
-import type {
-  InteractionResult,
-  Output,
-  PromptHost,
-  Runtime,
-} from "./runtime.js";
+import type { InteractionResult, PromptHost, Runtime } from "./runtime.js";
 import { bold, render, type Text, text, truncate } from "./text.js";
 import { defaultTheme, type Theme } from "./theme.js";
 
@@ -48,6 +43,8 @@ export interface Terminal extends Prompts, Activities {
   clear(): void;
 }
 
+const NEVER_ABORTED = new AbortController().signal;
+
 export function createTerminal(
   base: Runtime,
   options: TerminalOptions = {},
@@ -59,21 +56,26 @@ export function createTerminal(
     motion = true,
     ...overrides
   } = options;
-  const theme = { ...defaultTheme, ...custom };
-  const runtime = { ...base, ...overrides };
+  const theme =
+    custom === undefined ? defaultTheme : { ...defaultTheme, ...custom };
+  const runtime =
+    Object.keys(overrides).length === 0 ? base : { ...base, ...overrides };
   const { stdout, stderr, stdin, env } = runtime;
-  const signal = runtime.signal ?? new AbortController().signal;
+  const signal = runtime.signal ?? NEVER_ABORTED;
+  const notDumb = env.TERM !== "dumb";
   const interactive =
-    stderr.interactive && stdin.interactive && !env.CI && env.TERM !== "dumb";
-  const animate = stderr.interactive && !env.CI && env.TERM !== "dumb";
-  const encode = (output: Output, value: Text) =>
-    render(value, {
-      colors:
-        colors ?? (output.interactive && !env.NO_COLOR && env.TERM !== "dumb"),
-    });
-  const write = (value: Text) => stdout.write(encode(stdout, value));
-  const log = (value: Text) => stderr.write(`${encode(stderr, value)}\n`);
-  const rail = theme.muted(unicode ? "│  " : "|  ");
+    stderr.interactive && stdin.interactive && !env.CI && notDumb;
+  const animate = stderr.interactive && !env.CI && notDumb;
+  const stdoutColors =
+    colors ?? (stdout.interactive && !env.NO_COLOR && notDumb);
+  const stderrColors =
+    colors ?? (stderr.interactive && !env.NO_COLOR && notDumb);
+  const encodeStdout = (value: Text) =>
+    typeof value === "string" ? value : render(value, { colors: stdoutColors });
+  const encodeStderr = (value: Text) =>
+    typeof value === "string" ? value : render(value, { colors: stderrColors });
+  const write = (value: Text) => stdout.write(encodeStdout(value));
+  const log = (value: Text) => stderr.write(`${encodeStderr(value)}\n`);
   let height = 0;
   function erase() {
     if (!height) return;
@@ -81,7 +83,9 @@ export function createTerminal(
     height = 0;
   }
   function host(grouped: boolean): PromptHost {
-    const prefix = (value: Text) => (grouped ? text(rail, value) : value);
+    const rail = grouped ? theme.muted(unicode ? "│  " : "|  ") : undefined;
+    const prefix = (value: Text) =>
+      rail !== undefined ? text(rail, value) : value;
     return {
       signal,
       interactive,
@@ -95,8 +99,7 @@ export function createTerminal(
         erase();
         const body = lines
           .map((line) =>
-            encode(
-              stderr,
+            encodeStderr(
               truncate(
                 prefix(line),
                 Math.max(1, (stderr.columns || 80) - 1),
@@ -114,27 +117,38 @@ export function createTerminal(
       },
     };
   }
-  const screen = host(false);
-  const active = activities({ ...screen, interactive: animate }, motion);
+  let _screen: PromptHost | undefined;
+  let _prompts: Prompts | undefined;
+  let _active: ReturnType<typeof activities> | undefined;
+  const getScreen = () => (_screen ??= host(false));
+  const getPrompts = () => (_prompts ??= prompts(getScreen()));
+  const getActive = () =>
+    (_active ??= activities({ ...getScreen(), interactive: animate }, motion));
   const clear = () => {
-    active.clear();
+    _active?.clear();
     erase();
   };
-  return {
+  const self: Terminal = {
     runtime,
     theme,
     interactive,
     signal,
     write,
-    line: (value = "") => write(text(value, "\n")),
+    line: (value = "") => stdout.write(`${encodeStdout(value)}\n`),
     info: (value) => log(text(theme.accent("i"), "  ", value)),
     success: (value) =>
       log(text(theme.success(unicode ? "✓" : "ok"), "  ", value)),
     warn: (value) => log(text(theme.warning("!"), "  ", value)),
     error: (value) =>
       log(text(theme.error(unicode ? "×" : "error"), "  ", value)),
-    ...prompts(screen),
-    ...active,
+    input: (message, config) => getPrompts().input(message, config),
+    password: (message, config) => getPrompts().password(message, config),
+    confirm: (message, config) => getPrompts().confirm(message, config),
+    select: (message, config) => getPrompts().select(message, config),
+    multiselect: (message, config) => getPrompts().multiselect(message, config),
+    spinner: (label) => getActive().spinner(label),
+    progress: (label, opts) => getActive().progress(label, opts),
+    task: (label, op, opts) => getActive().task(label, op, opts),
     clear,
     async group(callback) {
       clear();
@@ -160,6 +174,13 @@ export function createTerminal(
       }
     },
     async session(callback, external = runtime.signal) {
+      if (external === undefined && runtime.onInterrupt === undefined) {
+        try {
+          return await callback(self);
+        } finally {
+          self.clear();
+        }
+      }
       const controller = new AbortController();
       const interrupt = () => controller.abort();
       if (external?.aborted) interrupt();
@@ -181,4 +202,5 @@ export function createTerminal(
       }
     },
   };
+  return self;
 }

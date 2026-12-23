@@ -16,50 +16,67 @@ export interface MemoryTerminal extends Terminal {
   readonly stderr: Output & { text: string };
   readonly exitCode: number;
 }
-export function terminal({
-  keys = [],
-  interactive = keys.length > 0,
-  columns = 80,
-  ...options
-}: MemoryOptions = {}): MemoryTerminal {
-  function capture() {
-    return {
-      interactive,
-      columns,
-      text: "",
-      write(value: string) {
-        this.text += value;
-      },
-    } satisfies Output & { text: string };
-  }
-  const stdout = capture(),
-    stderr = capture();
+
+const EMPTY_ARGV: readonly string[] = [];
+const EMPTY_ENV: Readonly<Record<string, string | undefined>> = {};
+
+export function terminal(opts?: MemoryOptions): MemoryTerminal {
+  const keys = opts?.keys;
+  const interactive =
+    opts?.interactive ?? (keys !== undefined && keys.length > 0);
+  const columns = opts?.columns ?? 80;
+  const stdout: Output & { text: string } = {
+    interactive,
+    columns,
+    text: "",
+    write(value: string) {
+      this.text += value;
+    },
+  };
+  const stderr: Output & { text: string } = {
+    interactive,
+    columns,
+    text: "",
+    write(value: string) {
+      this.text += value;
+    },
+  };
   let exitCode = 0;
   let index = 0;
+  let forward: TerminalOptions | undefined;
+  if (opts !== undefined) {
+    const { keys: _k, interactive: _i, columns: _c, ...rest } = opts;
+    forward = rest;
+  }
   const term = createTerminal(
     {
-      argv: [],
-      env: {},
+      argv: EMPTY_ARGV,
+      env: EMPTY_ENV,
       stdout,
       stderr,
       stdin: {
         interactive,
         async *keys(signal) {
-          while (!signal.aborted && index < keys.length) yield keys[index++];
+          if (keys === undefined) return;
+          while (!signal.aborted && index < keys.length) {
+            yield keys[index++] as string;
+          }
         },
       },
       setExitCode(code) {
         exitCode = code;
       },
     },
-    options,
+    forward,
   );
-  return {
-    ...term,
-    stdout,
-    stderr,
-    get exitCode() {
+  const mem = term as unknown as Record<string, unknown>;
+  mem.stdout = stdout;
+  mem.stderr = stderr;
+  Object.defineProperty(mem, "exitCode", {
+    enumerable: true,
+    get() {
       return exitCode;
     },
-  };
+  });
+  return term as MemoryTerminal;
 }
