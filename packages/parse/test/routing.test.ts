@@ -1,9 +1,9 @@
 import { expect, test } from "bun:test";
 import { command, flag, meta, rest } from "@argix/describe";
-import type { Value } from "tla-ts";
+
 import { parseRequest } from "../src/index.js";
 
-import { reachable } from "./model.js";
+import { reachable, sequence } from "./model.js";
 
 const source = String.raw`
 ---- MODULE Requests ----
@@ -31,12 +31,6 @@ Next == IF Len(argv) = 4 \/ mode \in {"help", "version"}
 
 TailIsLiteral == mode = "tail" => Len(argv) > Len(tail) /\ argv[Len(argv)-Len(tail)] = "--"
 ====`;
-
-function sequence(value: Value): string[] {
-  if (typeof value !== "object" || value.kind !== "Function")
-    throw new Error("Expected a TLC sequence");
-  return value.range.map(String);
-}
 
 test("request routing agrees with the TLA+ model through four tokens", async () => {
   const cli = command({

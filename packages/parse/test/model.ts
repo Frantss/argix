@@ -28,3 +28,9 @@ export async function reachable(
   expect(states.size).toBe(count);
   return states.values();
 }
+
+export function sequence(value: Value): string[] {
+  if (typeof value !== "object" || value.kind !== "Function")
+    throw new Error("Expected a TLC sequence");
+  return value.range.map(String);
+}
