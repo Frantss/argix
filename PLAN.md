@@ -13,11 +13,11 @@ Argix is a Bun workspace for development (dependencies, linting, formatting and 
    - Define a stable, normalized, read-only description of CLI declarations, suitable for inspection and downstream rendering.
    - Cover nested commands, arguments, options, flags and counters; aliases, metadata, hidden/deprecated members, groups, examples, and lazy command metadata/loading.
    - Separate exportable description from runtime-only schema callbacks, symbol-keyed extension values, and lazy loaders. Specify which information is preserved, omitted, or represented by explicit metadata; do not serialize executable values or imply that arbitrary schemas can be inferred.
-   - Assess the portability and trade-offs of the [OpenCLI proposal](https://opencli.org/), the [Usage spec](https://usage.jdx.dev/spec/) and [argv grammar](https://usage.jdx.dev/spec/argv), and an independent projection with adapters. Decide whether to adopt, adapt, or defer each. Base conclusions on documented examples and a small representative fixture, not assumed feature support.
+   - Keep the portable description format open. Use the Aegeus fixture to map fields against the [OpenCLI proposal](https://opencli.org/), the [Usage spec](https://usage.jdx.dev/spec/) and [argv grammar](https://usage.jdx.dev/spec/argv); record mappings and divergences without selecting a canonical external format.
    - Use the existing Aegeus CLI as a focused fixture: describe the default `analyze` command and nested `inspect coupling <repo-relative-file> [repo]`, including representative options such as repeatable `--include`, `--no-cache`, and `--ref`. Verify that descriptions preserve names, positional order, aliases/metadata where declared, and command nesting without requiring command execution.
 
 3. **Parser — next**
-   - Implement the agreed command/argument/option/flag/count declarations and parsing contract, with Standard Schema-compatible value validation and inferred outputs.
+   - The parser consumes declarations made with the description API. It interprets argv according to the parsing contract, with Standard Schema-compatible value validation and inferred outputs; it does not implement or execute application commands.
    - Keep parsing separate from I/O, process exit, execution and terminal rendering. Expose a documented adapter boundary for Standard Schema; do not make the description package depend on parser execution.
    - Use conformance cases for tokenization, nested commands, defaults, validation, errors and the agreed edge cases.
 
@@ -38,9 +38,25 @@ Argix is a Bun workspace for development (dependencies, linting, formatting and 
 - **Aegeus integration:** existing behavior and tests pass after migration, with differences either resolved or explicitly accepted before release.
 - **Release:** workspace lint, format check, typecheck, tests and package builds pass; published exports work in a clean consumer fixture without Bun runtime assumptions.
 
+## Portable description field mapping
+
+The sources describe different layers. OpenCLI 0.1 is explicitly marked as a proposal and models command, argument and option objects as exportable data. Usage defines a KDL command-line grammar, parsing behavior and generated artifacts. Argix declarations are TypeScript values and can include runtime schemas and lazy loaders. The mapping below is a fixture-level assessment, not a compatibility claim.
+
+| Aegeus fixture field | OpenCLI | Usage | Argix consideration |
+| --- | --- | --- | --- |
+| Root/default `analyze`; nested `inspect coupling <file> [repo]` | Command objects have nested `commands`; `arguments` carry names and arity. The cited schema does not define an implicit default-command field. | Nested `cmd` blocks and declaration-ordered `arg` nodes; selected command path is part of parse behavior. | Export canonical names, nesting, positional order and default-command metadata explicitly. |
+| Aliases | Commands have `aliases`; options have `aliases`. | Command aliases are declared with `alias`; long flag aliases are supported. | Preserve aliases as canonical metadata, while checking exact scope and spelling rules in adapters. |
+| Repeatable `--include <path>` | Option `arguments` and argument `arity` can describe cardinality, but that is not the same declaration shape as repeated occurrences. | Distinguishes a repeated flag (`var`) from one variadic flag occurrence; `--include a --include b` and `--include a b` can therefore differ. | Keep occurrence repetition and values-per-occurrence distinct. A lossy adapter must report the mismatch. |
+| Unknown option tokens | The cited OpenCLI object fields do not specify unknown-token parsing policy. | `unknown_flags` has lenient and error modes; lenient handling can leave an unknown flag-like word available as an argument. | Treat unknown-token policy as parser behavior, not a portable description field unless an adapter can represent it without changing semantics. |
+| Schema transforms and validation | `acceptedValues`, `required`, and arity describe constraints; they do not encode arbitrary executable validation or transforms. | The argv grammar binds values as strings; its docs put interpretation and conversion in the caller or post-binding layer. | Preserve runtime Standard Schema callbacks only in live declarations. Export plain metadata when explicitly supplied; do not claim a serialized schema reproduces transforms. |
+| `--no-cache`, values and defaults | Boolean and option fields can describe names and arguments; parser tokenization semantics are outside the object shape. | Flag forms and value binding are grammar-defined, with defaults/configuration handled in subsequent resolution. | Test negation and default representation separately from a field-name mapping. |
+
+Evidence checked: OpenCLI specification page (version 0.1, marked proposal, `Command Object`, `Argument Object`, `Option Object` and `Arity Object` fields); Usage specification (`cmd`, `arg`, `flag`, aliases, global flags and config); Usage argv grammar (unknown flags, aliases, repeatable versus variadic flags, short-option binding, and string-valued bindings). See the linked source pages above. Recheck these sources and cite any changed behavior when the assessment is revisited.
+
 ## Open decisions
 
 - Which external description format, if any, should be the canonical projection, and which formats need adapters?
+- Which mapped fields can be represented losslessly for the Aegeus fixture, and which require an adapter warning or omission?
 - What is the exact stable serialization boundary for third-party symbol-keyed metadata, callbacks and lazy loaders?
 - Which parser edge cases and error representation are required for the first conformance suite?
 - How should terminal output customization and prompt APIs be exposed without coupling the core packages to a runtime or UI?
