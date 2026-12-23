@@ -6,6 +6,7 @@ import {
   meta,
   parser,
 } from "@argix/describe";
+import { parse } from "@argix/parse";
 
 export const cli = command({
   ...meta({ name: "consumer" }),
@@ -36,7 +37,6 @@ if (inferred.command !== "explicit-nested") {
   throw new Error("Consumer inferred output was unexpected");
 }
 
-import { parse } from "@argix/parse";
-export const result = await parse(command({ force: flag() }), ["--force"]);
+export const result = await parse(cli, ["explicit-nested", "--force"]);
 if (!result.data.force || result.sources.force !== "cli")
   throw new Error("Unexpected parse result");

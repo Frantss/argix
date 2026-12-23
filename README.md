@@ -51,6 +51,8 @@ const { data, sources, warnings } = await parse(cli, ["-vvp8080"], {
 
 Here `data` is `{ port: 8080, verbose: 2 }` and both sources are `"cli"`. Values are selected in order: CLI, injected environment, injected configuration by member key, then the schema or switch default. A default has source `"absent"`. Invalid input fails at the selected source.
 
+Commands resolve to their canonical space-separated path in `data.command`. For example, `inspect coupling` returns the leaf values alongside inherited options. Put command-specific options after the command name. An implicit default command accepts its own options directly. Lazy commands load only on selection.
+
 Unknown option tokens are ignored. Use `--` to end option parsing. A `rest()` member captures all remaining tokens verbatim; otherwise they count as positional arguments. `parse()` throws `UsageError` for invalid input. `safeParse()` returns a discriminated result with `success` and either `data` and `sources` or `error`. Both paths expose `warnings`.
 
 ## Workspace development

@@ -100,7 +100,10 @@ const lazySources = new WeakMap<
   LazyInfo,
   { descriptor: LazyDescriptor; parser: ParserPolicy }
 >();
-const resolved = new WeakMap<LazyInfo, Promise<CommandInfo>>();
+const resolved = new WeakMap<
+  LazyDescriptor,
+  Map<string, Promise<CommandInfo>>
+>();
 
 export function inspect(cli: AnyCommand): CommandInfo {
   const descriptor = (cli as unknown as Record<symbol, unknown>)[commandTag] as
@@ -249,7 +252,10 @@ export function resolveCommand(entry: LazyInfo): Promise<CommandInfo> {
     return Promise.reject(
       new TypeError("resolveCommand() expects lazy info from inspect()"),
     );
-  const cached = resolved.get(entry);
+  const instances =
+    resolved.get(source.descriptor) ?? new Map<string, Promise<CommandInfo>>();
+  const key = JSON.stringify([entry.key, source.parser]);
+  const cached = instances.get(key);
   if (cached !== undefined) return cached;
   const pending = loadDescriptor(source.descriptor).then((command) => {
     const descriptor = (command as unknown as Record<symbol, unknown>)[
@@ -268,7 +274,8 @@ export function resolveCommand(entry: LazyInfo): Promise<CommandInfo> {
       extensions: Object.freeze({ ...loaded.extensions, ...entry.extensions }),
     });
   });
-  resolved.set(entry, pending);
-  pending.catch(() => resolved.delete(entry));
+  instances.set(key, pending);
+  resolved.set(source.descriptor, instances);
+  pending.catch(() => instances.delete(key));
   return pending;
 }
