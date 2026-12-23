@@ -29,7 +29,7 @@ export interface CompiledScope {
   readonly scopes: readonly CommandInfo[];
   readonly options: readonly OptionLikeInfo[];
   readonly members: readonly Binding[];
-  readonly optionIndex: ReadonlyMap<OptionLikeInfo, number> | undefined;
+  readonly optionIndex: ReadonlyMap<string, number>;
   readonly commandMap: ReadonlyMap<string, CommandInfo | LazyInfo> | undefined;
   readonly fallback: CommandInfo | LazyInfo | undefined;
   readonly path: readonly string[];
@@ -58,15 +58,11 @@ function compileScope(
     : scope.options;
   const members: readonly Binding[] =
     scope.arguments.length === 0 && scope.rest === undefined
-      ? options
+      ? [...options]
       : [...options, ...scope.arguments, ...(scope.rest ? [scope.rest] : [])];
-  let optionIndex: Map<OptionLikeInfo, number> | undefined;
-  if (options.length > 16) {
-    optionIndex = new Map();
-    for (let i = 0; i < options.length; i++) {
-      optionIndex.set(options[i] as OptionLikeInfo, i);
-    }
-  }
+  const optionIndex = new Map<string, number>();
+  for (let i = 0; i < options.length; i++)
+    optionIndex.set((options[i] as OptionLikeInfo).key, i);
   let hasDeprecated = parent ? parent.hasDeprecated : false;
   if (scope.deprecated !== undefined) hasDeprecated = true;
   if (!hasDeprecated) {
@@ -382,15 +378,11 @@ function applyOption(
   value: string | boolean,
   spelling: string,
   rejectDuplicates: boolean,
-  options: readonly OptionLikeInfo[],
-  optionIndex: ReadonlyMap<OptionLikeInfo, number> | undefined,
+  optionIndex: ReadonlyMap<string, number>,
   cliValues: unknown[],
   issues: Issue[],
 ): void {
-  const idx =
-    optionIndex !== undefined
-      ? (optionIndex.get(option) as number)
-      : options.indexOf(option);
+  const idx = optionIndex.get(option.key) as number;
   if (option.kind === "count") {
     const prev = cliValues[idx];
     cliValues[idx] = prev === UNSET ? 1 : (prev as number) + 1;
@@ -448,7 +440,7 @@ function bindRange(
       arg.length === 0 ||
       arg.charCodeAt(0) !== 45 ||
       arg === "-" ||
-      (isNegativeNumber(arg) && shorts[arg[1] as string] === undefined)
+      (isNegativeNumber(arg) && !shorts.has(arg[1] as string))
     ) {
       if (collectWords) {
         words ??= [];
@@ -464,8 +456,8 @@ function bindRange(
       const eq = arg.indexOf("=", 2);
       const name = eq === -1 ? arg.slice(2) : arg.slice(2, eq);
       const inline = eq === -1 ? undefined : arg.slice(eq + 1);
-      const direct = longs[name];
-      const option = direct ?? negations[name];
+      const direct = longs.get(name);
+      const option = direct ?? negations.get(name);
       if (option === undefined) {
         const skipped = skipUnknown(
           compiled,
@@ -499,7 +491,6 @@ function bindRange(
           direct !== undefined,
           spelling,
           rejectDuplicates,
-          compiledOptions,
           optionIndex,
           cliValues,
           issues,
@@ -513,7 +504,6 @@ function bindRange(
           inline,
           spelling,
           rejectDuplicates,
-          compiledOptions,
           optionIndex,
           cliValues,
           issues,
@@ -537,7 +527,6 @@ function bindRange(
         next,
         spelling,
         rejectDuplicates,
-        compiledOptions,
         optionIndex,
         cliValues,
         issues,
@@ -581,7 +570,6 @@ function bindRange(
         item.value,
         item.spelling,
         rejectDuplicates,
-        compiledOptions,
         optionIndex,
         cliValues,
         issues,

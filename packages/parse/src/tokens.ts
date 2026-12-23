@@ -29,12 +29,10 @@ export interface Requests {
   readonly version: OptionLikeInfo | undefined;
 }
 
-export type OptionDict = Readonly<Record<string, OptionLikeInfo | undefined>>;
-
 export interface ScannerTables {
-  readonly longs: OptionDict;
-  readonly shorts: OptionDict;
-  readonly negations: OptionDict;
+  readonly longs: Map<string, OptionLikeInfo>;
+  readonly shorts: Map<string, OptionLikeInfo>;
+  readonly negations: Map<string, OptionLikeInfo>;
   readonly help: OptionLikeInfo | undefined;
   readonly version: OptionLikeInfo | undefined;
 }
@@ -73,7 +71,7 @@ export function isNegativeNumber(token: string): boolean {
 
 export function isValueToken(
   token: string,
-  shorts: OptionDict,
+  shorts: ReadonlyMap<string, unknown>,
   values: ParserPolicy["optionValues"] = "safe",
 ): boolean {
   if (values === "next") return true;
@@ -81,7 +79,7 @@ export function isValueToken(
     return true;
   }
   if (token === "--") return false;
-  return isNegativeNumber(token) && shorts[token[1] as string] === undefined;
+  return isNegativeNumber(token) && !shorts.has(token[1] as string);
 }
 
 function missing(option: OptionLikeInfo, spelling: string): Token {
@@ -89,7 +87,6 @@ function missing(option: OptionLikeInfo, spelling: string): Token {
 }
 
 const EMPTY_EXTENSIONS = Object.freeze({});
-const EMPTY_OPTION_DICT: OptionDict = Object.freeze(Object.create(null));
 
 function builtinOption(
   key: "help" | "version",
@@ -135,19 +132,16 @@ export function requestsOf(root: CommandInfo): Requests {
 }
 
 function addBuiltin(
-  longs: Record<string, OptionLikeInfo | undefined>,
-  shorts: Record<string, OptionLikeInfo | undefined>,
+  longs: Map<string, OptionLikeInfo>,
+  shorts: Map<string, OptionLikeInfo>,
   builtin: OptionLikeInfo | undefined,
 ) {
   if (builtin === undefined) return;
-  const name = builtin.name;
-  const nameTable = isShortName(name) ? shorts : longs;
-  if (nameTable[name] === undefined) nameTable[name] = builtin;
-  const aliases = builtin.aliases;
-  for (let i = 0; i < aliases.length; i++) {
-    const alias = aliases[i] as string;
-    const table = isShortName(alias) ? shorts : longs;
-    if (table[alias] === undefined) table[alias] = builtin;
+  const spellings = [builtin.name, ...builtin.aliases];
+  for (let i = 0; i < spellings.length; i++) {
+    const spelling = spellings[i] as string;
+    const table = isShortName(spelling) ? shorts : longs;
+    if (!table.has(spelling)) table.set(spelling, builtin);
   }
 }
 
@@ -155,56 +149,29 @@ export function buildTables(
   options: readonly OptionLikeInfo[],
   requests?: Requests,
 ): ScannerTables {
-  const longs: Record<string, OptionLikeInfo | undefined> = Object.create(null);
-  let shorts: Record<string, OptionLikeInfo | undefined> | undefined;
-  let negations: Record<string, OptionLikeInfo | undefined> | undefined;
+  const longs = new Map<string, OptionLikeInfo>();
+  const shorts = new Map<string, OptionLikeInfo>();
+  const negations = new Map<string, OptionLikeInfo>();
   for (let i = 0; i < options.length; i++) {
     const option = options[i] as OptionLikeInfo;
     const name = option.name;
-    if (isShortName(name)) {
-      if (shorts === undefined) shorts = Object.create(null);
-      (shorts as Record<string, OptionLikeInfo | undefined>)[name] = option;
-    } else {
-      longs[name] = option;
-    }
+    if (isShortName(name)) shorts.set(name, option);
+    else longs.set(name, option);
     const aliases = option.aliases;
     for (let j = 0; j < aliases.length; j++) {
       const alias = aliases[j] as string;
-      if (isShortName(alias)) {
-        if (shorts === undefined) shorts = Object.create(null);
-        (shorts as Record<string, OptionLikeInfo | undefined>)[alias] = option;
-      } else {
-        longs[alias] = option;
-      }
+      if (isShortName(alias)) shorts.set(alias, option);
+      else longs.set(alias, option);
     }
     if (option.kind === "flag" && option.negatable) {
-      if (negations === undefined) negations = Object.create(null);
-      (negations as Record<string, OptionLikeInfo | undefined>)[`no-${name}`] =
-        option;
+      negations.set(`no-${name}`, option);
     }
   }
   const help = requests?.help;
   const version = requests?.version;
-  if (help !== undefined || version !== undefined) {
-    if (shorts === undefined) shorts = Object.create(null);
-    addBuiltin(
-      longs,
-      shorts as Record<string, OptionLikeInfo | undefined>,
-      help,
-    );
-    addBuiltin(
-      longs,
-      shorts as Record<string, OptionLikeInfo | undefined>,
-      version,
-    );
-  }
-  return {
-    longs,
-    shorts: shorts ?? EMPTY_OPTION_DICT,
-    negations: negations ?? EMPTY_OPTION_DICT,
-    help,
-    version,
-  };
+  addBuiltin(longs, shorts, help);
+  addBuiltin(longs, shorts, version);
+  return { longs, shorts, negations, help, version };
 }
 
 function requestOf(tables: ScannerTables, option: OptionLikeInfo) {
@@ -235,7 +202,7 @@ export function scanWithTables(
     return { kind: "word", value: arg };
   }
   const { longs, shorts, negations } = tables;
-  if (isNegativeNumber(arg) && shorts[arg[1] as string] === undefined) {
+  if (isNegativeNumber(arg) && !shorts.has(arg[1] as string)) {
     return { kind: "word", value: arg };
   }
 
@@ -246,8 +213,8 @@ export function scanWithTables(
     const eq = arg.indexOf("=", 2);
     const name = eq === -1 ? arg.slice(2) : arg.slice(2, eq);
     const inline = eq === -1 ? undefined : arg.slice(eq + 1);
-    const direct = longs[name];
-    const option = direct ?? negations[name];
+    const direct = longs.get(name);
+    const option = direct ?? negations.get(name);
     if (option === undefined) return UNKNOWN_TOKEN;
     const spelling = eq === -1 ? arg : `--${name}`;
     if (option.kind !== "option") {
@@ -306,7 +273,7 @@ export function scanWithTables(
       inlineOn = (items[items.length - 1] as OptionToken).option;
       break;
     }
-    const option = shorts[char];
+    const option = shorts.get(char);
     if (option === undefined) return UNKNOWN_TOKEN;
     const spelling = `-${char}`;
     if (option.kind === "option") {

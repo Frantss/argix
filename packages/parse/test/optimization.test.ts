@@ -13,8 +13,8 @@ import {
 import * as v from "valibot";
 import { parse, parseRequest } from "../src/index.js";
 
-test("binds option values at both sides of the option-index threshold", async () => {
-  for (const size of [16, 17]) {
+test("binds option values in small and large scopes", async () => {
+  for (const size of [16, 50]) {
     const options = Object.fromEntries(
       Array.from({ length: size }, (_, i) => [
         `option${i}`,
@@ -65,7 +65,7 @@ test("binds inherited and deferred options with their correct indices", async ()
   });
 });
 
-test("scans null-prototype property spellings", async () => {
+test("scans spellings shared with Object.prototype", async () => {
   const cli = command({
     ["__proto__"]: option(v.optional(v.string())),
     constructor: flag(),
