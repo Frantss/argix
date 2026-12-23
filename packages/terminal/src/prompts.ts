@@ -33,8 +33,10 @@ export interface InputConfig<Output = string> extends Validation<Output> {
   readonly options?: readonly PromptOption<string>[] | OptionProvider<string>;
   readonly multiline?: boolean;
 }
-export interface ChoiceConfig<Value, Output = Value>
-  extends Validation<Output> {
+export interface ChoiceConfig<
+  Value,
+  Output = Value,
+> extends Validation<Output> {
   readonly options: readonly PromptOption<Value>[] | OptionProvider<Value>;
   readonly initial?: NoInfer<Value>;
   readonly placeholder?: Text;

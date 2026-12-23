@@ -261,7 +261,7 @@ export function scanWithTables(
   let attached: string | undefined;
   let inlineOn: OptionLikeInfo | undefined;
 
-  for (let i = 1; i < len; ) {
+  for (let i = 1; i < len;) {
     const c0 = arg.charCodeAt(i);
     let step = 1;
     if (c0 >= 0xd800 && c0 <= 0xdbff && i + 1 < len) {

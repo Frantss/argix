@@ -19,7 +19,11 @@ test("groups share one indicator column with the progress bar", async () => {
     p.finish("Saved");
     g.outro("Done");
   });
-  expect(term.stderr.text.startsWith("╭  Upload\n⠋  Files  ████████████░░░░░░░░  60%")).toBe(true);
+  expect(
+    term.stderr.text.startsWith(
+      "╭  Upload\n⠋  Files  ████████████░░░░░░░░  60%",
+    ),
+  ).toBe(true);
   expect(term.stderr.text.endsWith("✔  Saved\n╰  Done\n")).toBe(true);
 });
 

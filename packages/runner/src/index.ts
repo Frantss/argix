@@ -17,8 +17,10 @@ import { commandForHelp, diagnostic, help, version } from "./help.js";
 
 export { diagnostic, help, version };
 
-export interface Context<T>
-  extends Pick<ParseResult<T>, "warnings" | "sources"> {
+export interface Context<T> extends Pick<
+  ParseResult<T>,
+  "warnings" | "sources"
+> {
   readonly terminal: Terminal;
   readonly signal: AbortSignal;
 }

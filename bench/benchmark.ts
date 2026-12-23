@@ -344,8 +344,7 @@ results.push(
       "--no-color",
       "-o=dist.js",
       "main.ts",
-    ]),
-  ),
+    ])),
 );
 
 results.push(
@@ -354,8 +353,7 @@ results.push(
       valibotCli,
       ["-vvp8080", "--host", "0.0.0.0", "--no-color", "main.ts"],
       { env: { PORT: "9000" } },
-    ),
-  ),
+    )),
 );
 
 results.push(
@@ -380,20 +378,17 @@ results.push(
         env: { CLI_CONFIG: "/etc/argix.json", PORT: "4000" },
         config: { quiet: false },
       },
-    ),
-  ),
+    )),
 );
 
 results.push(
   await bench("parse: large CLI (50 options)", () =>
-    parse(largeCli, largeArgv),
-  ),
+    parse(largeCli, largeArgv)),
 );
 
 results.push(
   await bench("parse: parseRequest (--help)", () =>
-    parseRequest(realisticCli, ["deploy", "--help"]),
-  ),
+    parseRequest(realisticCli, ["deploy", "--help"])),
 );
 
 results.push(

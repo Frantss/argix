@@ -5,8 +5,10 @@ import {
   type TerminalOptions,
 } from "./terminal.js";
 
-export interface MemoryOptions
-  extends Omit<TerminalOptions, "stdout" | "stderr" | "stdin"> {
+export interface MemoryOptions extends Omit<
+  TerminalOptions,
+  "stdout" | "stderr" | "stdin"
+> {
   readonly keys?: readonly string[];
   readonly interactive?: boolean;
   readonly columns?: number;

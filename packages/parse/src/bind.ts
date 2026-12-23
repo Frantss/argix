@@ -329,7 +329,7 @@ function select(
   const defaultPolicy =
     fallback?.kind === "command" ? fallback.parser : undefined;
 
-  for (let index = offset; index < argv.length; ) {
+  for (let index = offset; index < argv.length;) {
     const token = scanWithTables(tables, policy, argv, index);
     if (token.kind === "request") return { request: token.request };
     if (token.kind === "error") return { issue: token.issue };
@@ -423,7 +423,7 @@ function bindRange(
   const rest = compiled.scope.rest;
   let words: string[] | undefined;
 
-  for (let index = start; index < end; ) {
+  for (let index = start; index < end;) {
     const arg = argv[index] as string;
     if (arg === "--") {
       if (rest !== undefined) {
