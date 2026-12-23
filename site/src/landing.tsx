@@ -7,43 +7,9 @@ import { createSignal } from "solid-js";
 import { sections } from "../guides";
 import { cli } from "./command";
 import source from "./command.ts?raw";
-import { Icon, Logo } from "./icons";
+import { Icon } from "./icons";
 import { installCommand, parserInstall } from "./QuickStart";
 
-export function Intro() {
-  return (
-    <div class="hero">
-      <h1>
-        <span class="sr-only">Argix: </span>
-        <Logo />
-        Build CLIs in TypeScript.
-      </h1>
-      <pre class="example">
-        <code>
-          <span>import</span>
-          {" { command, flag } "}
-          <span>from</span>
-          {' "@argix/describe";\n'}
-          <span>import</span>
-          {" { parse } "}
-          <span>from</span>
-          {' "@argix/parse";\n\n'}
-          <span>const</span>
-          {" cli = "}
-          <b>command</b>
-          {"({ watch: "}
-          <b>flag</b>
-          {"() });\n"}
-          <span>const</span>
-          {" { data } = "}
-          <span>await</span> <b>parse</b>
-          {"(cli, "}
-          <span class="whitespace-nowrap text-inherit">{'["--watch"]);'}</span>
-        </code>
-      </pre>
-    </div>
-  );
-}
 function Copy(props: { value: string; includeCli?: boolean }) {
   const [message, set] = createSignal("");
   async function copy() {

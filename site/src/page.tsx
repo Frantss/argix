@@ -15,9 +15,9 @@ import {
 import { guides, sections } from "../guides";
 import { stream } from "../stream";
 import { fullSource, programs } from "./books";
-import { Github, Icon } from "./icons";
-import { Intro, Learn } from "./landing";
-import { QuickStart } from "./QuickStart";
+import { Hero } from "./Hero";
+import { Github, Icon, Logo } from "./icons";
+import { Learn } from "./landing";
 
 const paths = new Map([...routes].map(([path, id]) => [id, path.slice(1)]));
 function entries(id: string, query: string) {
@@ -161,10 +161,10 @@ export function Page(props: { id: string }) {
           open()
             ? "#themes button"
             : home
-              ? ".site-header nav a, .quick-start :is(button,a)"
+              ? ".site-header nav a, .homepage :is(button,a)"
               : "#menu :is(a,button)",
         ),
-      );
+      ).filter((element) => element.getClientRects().length);
     if (page === "docs" && url.hash === "#search")
       document.getElementById("search")?.focus();
     else if (!item && !home)
@@ -290,10 +290,7 @@ export function Page(props: { id: string }) {
             }
           >
             {home ? (
-              <>
-                <Intro />
-                <QuickStart />
-              </>
+              <Hero />
             ) : item || standalone ? null : (
               <>
                 <h2>{title}</h2>
@@ -411,6 +408,23 @@ export function Page(props: { id: string }) {
               </section>
             )}
           </div>
+          {home && (
+            <nav class="home-links" aria-label="Footer">
+              <Link to="/" aria-label="Argix home">
+                <Logo />
+              </Link>
+              <Link to="/$/" params={{ _splat: "docs" }}>
+                Documentation
+              </Link>
+              <Link to="/$/" params={{ _splat: "cookbook" }}>
+                Cookbook
+              </Link>
+              <Link to="/$/" params={{ _splat: "play" }}>
+                Playground
+              </Link>
+              <a href="https://github.com/Frantss/argix">GitHub</a>
+            </nav>
+          )}
         </section>
       </main>
       <footer>
