@@ -1,8 +1,8 @@
 import type { StandardSchemaV1 } from "@standard-schema/spec";
 import { loadDescriptor } from "./command.js";
 import type { CommandDescriptor, Entry, LazyDescriptor } from "./descriptor.js";
-import { extensionsOf } from "./extensions.js";
-import { kebab, toList } from "./naming.js";
+import { EMPTY_EXTENSIONS, extensionsOf } from "./extensions.js";
+import { EMPTY_STRING_ARRAY, kebab } from "./naming.js";
 import { commandTag } from "./symbols.js";
 import type {
   AnyCommand,
@@ -93,11 +93,15 @@ export interface CommandInfo extends Presentation {
   readonly commands: readonly (CommandInfo | LazyInfo)[];
 }
 
-const defaultPolicy: ParserPolicy = {
+const defaultPolicy: ParserPolicy = Object.freeze({
   shortGroups: true,
   shortAttachedValues: true,
   duplicates: "last",
-};
+});
+
+const EMPTY_ARGS: readonly ArgumentInfo[] = Object.freeze([]);
+const EMPTY_OPTIONS: readonly OptionLikeInfo[] = Object.freeze([]);
+const EMPTY_COMMANDS: readonly (CommandInfo | LazyInfo)[] = Object.freeze([]);
 
 const cache = new WeakMap<object, CommandInfo>();
 const lazySources = new WeakMap<
@@ -122,18 +126,18 @@ export function inspect(cli: AnyCommand): CommandInfo {
   return info;
 }
 
-function present(config: object): Presentation {
-  const values = config as Record<string, unknown>;
-  return {
-    description: values.description as string | undefined,
-    hidden: values.hidden === true,
-    group: values.group as string | undefined,
-    deprecated:
-      values.deprecated === undefined
-        ? undefined
-        : Object.freeze({ ...(values.deprecated as object) }),
-    extensions: extensionsOf(config),
-  };
+function freezeAliases(
+  value: string | readonly string[] | undefined,
+): readonly string[] {
+  if (value === undefined) return EMPTY_STRING_ARRAY;
+  if (typeof value === "string") return Object.freeze([value]);
+  return value.length === 0 ? EMPTY_STRING_ARRAY : Object.freeze([...value]);
+}
+
+function freezeDeprecated(value: unknown): Deprecated | undefined {
+  return value === undefined
+    ? undefined
+    : Object.freeze({ ...(value as Deprecated) });
 }
 
 function schemaOf(member: MemberDescriptor): StandardSchemaV1 {
@@ -148,12 +152,22 @@ function member(
   const m: MemberDescriptor = entry.member;
   const c = m.config;
   const name: string = c.name ?? kebab(entry.key);
-  const base = { key: entry.key, name, ...present(c) };
+  const description = c.description;
+  const hidden = c.hidden === true;
+  const group = c.group;
+  const deprecated = freezeDeprecated(c.deprecated);
+  const extensions = extensionsOf(c);
   switch (m.kind) {
     case "argument":
       return Object.freeze({
         kind: "argument",
-        ...base,
+        key: entry.key,
+        name,
+        description,
+        hidden,
+        group,
+        deprecated,
+        extensions,
         metavar: c.metavar ?? name.toUpperCase(),
         multiple: c.multiple === true,
         schema: schemaOf(m),
@@ -161,12 +175,28 @@ function member(
         defaultDescription: c.defaultDescription,
       });
     case "rest":
-      return Object.freeze({ kind: "rest", ...base, metavar: c.metavar });
+      return Object.freeze({
+        kind: "rest",
+        key: entry.key,
+        name,
+        description,
+        hidden,
+        group,
+        deprecated,
+        extensions,
+        metavar: c.metavar,
+      });
     case "option":
       return Object.freeze({
         kind: "option",
-        ...base,
-        aliases: Object.freeze([...toList(c.alias)]),
+        key: entry.key,
+        name,
+        description,
+        hidden,
+        group,
+        deprecated,
+        extensions,
+        aliases: freezeAliases(c.alias),
         metavar: c.metavar ?? name.toUpperCase(),
         multiple: c.multiple === true,
         env: c.env,
@@ -177,8 +207,14 @@ function member(
     case "flag":
       return Object.freeze({
         kind: "flag",
-        ...base,
-        aliases: Object.freeze([...toList(c.alias)]),
+        key: entry.key,
+        name,
+        description,
+        hidden,
+        group,
+        deprecated,
+        extensions,
+        aliases: freezeAliases(c.alias),
         default: c.default,
         negatable: c.negatable === true,
         env: c.env,
@@ -186,8 +222,14 @@ function member(
     case "count":
       return Object.freeze({
         kind: "count",
-        ...base,
-        aliases: Object.freeze([...toList(c.alias)]),
+        key: entry.key,
+        name,
+        description,
+        hidden,
+        group,
+        deprecated,
+        extensions,
+        aliases: freezeAliases(c.alias),
         env: c.env,
       });
   }
@@ -199,58 +241,92 @@ function describe(
   inherited: ParserPolicy,
 ): CommandInfo {
   const meta = descriptor.meta;
-  const parser: ParserPolicy = Object.freeze({
-    shortGroups: descriptor.parser.shortGroups ?? inherited.shortGroups,
-    shortAttachedValues:
-      descriptor.parser.shortAttachedValues ?? inherited.shortAttachedValues,
-    duplicates: descriptor.parser.duplicates ?? inherited.duplicates,
-  });
-  const args: ArgumentInfo[] = [];
-  const options: OptionLikeInfo[] = [];
-  const commands: (CommandInfo | LazyInfo)[] = [];
+  const dp = descriptor.parser;
+  const parser: ParserPolicy =
+    dp.shortGroups === undefined &&
+    dp.shortAttachedValues === undefined &&
+    dp.duplicates === undefined
+      ? inherited
+      : Object.freeze({
+          shortGroups: dp.shortGroups ?? inherited.shortGroups,
+          shortAttachedValues:
+            dp.shortAttachedValues ?? inherited.shortAttachedValues,
+          duplicates: dp.duplicates ?? inherited.duplicates,
+        });
+
+  let args: ArgumentInfo[] | undefined;
+  let options: OptionLikeInfo[] | undefined;
+  let commands: (CommandInfo | LazyInfo)[] | undefined;
   let rest: RestInfo | undefined;
-  for (const entry of descriptor.entries) {
+  const entries = descriptor.entries;
+  for (let i = 0; i < entries.length; i++) {
+    const entry = entries[i] as Entry;
     if (entry.type === "member") {
       const info = member(entry);
-      if (info.kind === "argument") args.push(info);
-      else if (info.kind === "rest") rest = info;
-      else options.push(info);
+      if (info.kind === "argument") {
+        if (args === undefined) args = [];
+        args.push(info);
+      } else if (info.kind === "rest") {
+        rest = info;
+      } else {
+        if (options === undefined) options = [];
+        options.push(info);
+      }
     } else if (entry.type === "command") {
+      if (commands === undefined) commands = [];
       commands.push(describe(entry.command, entry.key, parser));
     } else {
       const info = lazyInfo(entry.key, entry.lazy);
       lazySources.set(info, { descriptor: entry.lazy, parser });
+      if (commands === undefined) commands = [];
       commands.push(info);
     }
   }
+  const metaExt = extensionsOf(meta);
+  const descExt = descriptor.extensions;
+  const extensions =
+    metaExt === EMPTY_EXTENSIONS
+      ? descExt
+      : descExt === EMPTY_EXTENSIONS
+        ? metaExt
+        : Object.freeze({ ...metaExt, ...descExt });
+
   return Object.freeze({
     kind: "command",
     key,
     name: meta.name ?? (key === undefined ? undefined : kebab(key)),
     version: meta.version,
-    aliases: Object.freeze([...toList(meta.alias)]),
+    aliases: freezeAliases(meta.alias),
     defaultCommand: meta.defaultCommand,
-    examples: Object.freeze([...(meta.examples ?? [])]),
+    examples:
+      meta.examples === undefined || meta.examples.length === 0
+        ? EMPTY_STRING_ARRAY
+        : Object.freeze([...meta.examples]),
     parser,
-    arguments: Object.freeze(args),
-    options: Object.freeze(options),
+    arguments: args === undefined ? EMPTY_ARGS : Object.freeze(args),
+    options: options === undefined ? EMPTY_OPTIONS : Object.freeze(options),
     rest,
-    commands: Object.freeze(commands),
-    ...present({ ...meta, ...descriptor.extensions }),
-    extensions: Object.freeze({
-      ...extensionsOf(meta),
-      ...descriptor.extensions,
-    }),
+    commands: commands === undefined ? EMPTY_COMMANDS : Object.freeze(commands),
+    description: meta.description,
+    hidden: meta.hidden === true,
+    group: meta.group,
+    deprecated: freezeDeprecated(meta.deprecated),
+    extensions,
   });
 }
 
 function lazyInfo(key: string, lazy: LazyDescriptor): LazyInfo {
+  const c = lazy.config;
   return Object.freeze({
     kind: "lazy",
     key,
-    name: lazy.config.name ?? kebab(key),
-    aliases: Object.freeze([...toList(lazy.config.alias)]),
-    ...present(lazy.config),
+    name: c.name ?? kebab(key),
+    aliases: freezeAliases(c.alias),
+    description: c.description,
+    hidden: c.hidden === true,
+    group: c.group,
+    deprecated: freezeDeprecated(c.deprecated),
+    extensions: extensionsOf(c),
   });
 }
 

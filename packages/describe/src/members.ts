@@ -22,18 +22,31 @@ import type {
 
 type Infer<S extends StandardSchemaV1> = StandardSchemaV1.InferOutput<S>;
 
-function freezeConfig<T extends object>(config: T): Readonly<T> {
+const EMPTY_CONFIG: Readonly<MemberConfig> = Object.freeze({});
+
+function freezeConfig<T extends object>(config: T | undefined): Readonly<T> {
+  if (config === undefined) return EMPTY_CONFIG as Readonly<T>;
+  const keys = Object.keys(config);
+  const symbols = Object.getOwnPropertySymbols(config);
+  if (keys.length === 0 && symbols.length === 0) {
+    return EMPTY_CONFIG as Readonly<T>;
+  }
   const copy: Record<PropertyKey, unknown> = {};
-  for (const key of Reflect.ownKeys(config)) {
-    if (!Object.prototype.propertyIsEnumerable.call(config, key)) continue;
-    const value = (config as Record<PropertyKey, unknown>)[key];
+  const src = config as Record<PropertyKey, unknown>;
+  for (let i = 0; i < keys.length; i++) {
+    const key = keys[i] as string;
+    const value = src[key];
     copy[key] = Array.isArray(value)
       ? Object.freeze([...value])
-      : value !== null &&
-          typeof value === "object" &&
-          !(typeof key === "symbol")
+      : value !== null && typeof value === "object"
         ? Object.freeze({ ...value })
         : value;
+  }
+  for (let i = 0; i < symbols.length; i++) {
+    const sym = symbols[i] as symbol;
+    if (!Object.prototype.propertyIsEnumerable.call(config, sym)) continue;
+    const value = src[sym];
+    copy[sym] = Array.isArray(value) ? Object.freeze([...value]) : value;
   }
   return Object.freeze(copy) as Readonly<T>;
 }
@@ -41,7 +54,7 @@ function freezeConfig<T extends object>(config: T): Readonly<T> {
 function make(
   kind: MemberKind,
   schema: StandardSchemaV1 | undefined,
-  config: object,
+  config: object | undefined,
 ): unknown {
   if (kind === "argument" || kind === "option") {
     const std = (
@@ -75,10 +88,7 @@ export function argument<S extends StandardSchemaV1>(
   schema: ListSchema<S>,
   config: ArgumentConfig & { readonly multiple: true },
 ): Argument<Infer<S>>;
-export function argument(
-  schema: StandardSchemaV1,
-  config: object = {},
-): unknown {
+export function argument(schema: StandardSchemaV1, config?: object): unknown {
   return make("argument", schema, config);
 }
 
@@ -93,23 +103,23 @@ export function option<
   S extends StandardSchemaV1,
   const C extends OptionConfig & { readonly multiple: true },
 >(schema: ListSchema<S>, config: C): Option<Infer<S>, NoInfer<C>>;
-export function option(schema: StandardSchemaV1, config: object = {}): unknown {
+export function option(schema: StandardSchemaV1, config?: object): unknown {
   return make("option", schema, config);
 }
 
 export function flag<const C extends FlagConfig = Record<never, never>>(
   config?: C,
 ): Flag<NoInfer<C>> {
-  return make("flag", undefined, config ?? {}) as Flag<NoInfer<C>>;
+  return make("flag", undefined, config) as Flag<NoInfer<C>>;
 }
 
 export function count<const C extends CountConfig = Record<never, never>>(
   config?: C,
 ): Count<NoInfer<C>> {
-  return make("count", undefined, config ?? {}) as Count<NoInfer<C>>;
+  return make("count", undefined, config) as Count<NoInfer<C>>;
 }
 
-export function rest(config: RestConfig = {}): Rest {
+export function rest(config?: RestConfig): Rest {
   return make("rest", undefined, config) as Rest;
 }
 

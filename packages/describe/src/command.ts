@@ -20,7 +20,8 @@ import type {
   Members,
 } from "./types.js";
 
-const optionKinds = new Set(["option", "flag", "count"]);
+const EMPTY_META: Readonly<CommandDescriptor["meta"]> = Object.freeze({});
+const EMPTY_PARSER: Readonly<CommandDescriptor["parser"]> = Object.freeze({});
 
 function isRecord(value: unknown): value is Record<PropertyKey, unknown> {
   return typeof value === "object" && value !== null;
@@ -29,10 +30,19 @@ function isRecord(value: unknown): value is Record<PropertyKey, unknown> {
 export function spellingsOf(key: string, member: MemberDescriptor): string[] {
   const { config } = member;
   const name: string = config.name ?? kebab(key);
-  const names = [name, ...toList(config.alias)];
-  if (member.kind === "flag" && config.negatable === true)
-    names.push(`no-${name}`);
-  return names.map(spell);
+  const aliases = config.alias;
+  const out: string[] = [spell(name)];
+  if (typeof aliases === "string") {
+    out.push(spell(aliases));
+  } else if (aliases !== undefined) {
+    for (let i = 0; i < aliases.length; i++) {
+      out.push(spell(aliases[i] as string));
+    }
+  }
+  if (member.kind === "flag" && config.negatable === true) {
+    out.push(`--no-${name}`);
+  }
+  return out;
 }
 
 export function commandNames(
@@ -40,7 +50,11 @@ export function commandNames(
   descriptor: CommandDescriptor | LazyDescriptor,
 ): string[] {
   const cfg = "entries" in descriptor ? descriptor.meta : descriptor.config;
-  return [cfg.name ?? kebab(key), ...toList(cfg.alias)];
+  const name = cfg.name ?? kebab(key);
+  const aliases = cfg.alias;
+  if (aliases === undefined) return [name];
+  if (typeof aliases === "string") return [name, aliases];
+  return [name, ...aliases];
 }
 
 export const validate: unique symbol = Symbol("argix.validate");
@@ -58,32 +72,121 @@ export function command<const M extends Members>(
   const source = members as Record<PropertyKey, unknown>;
   const issues: Issue[] = [];
   const meta = (
-    isRecord(source[metaTag]) ? source[metaTag] : {}
+    isRecord(source[metaTag]) ? source[metaTag] : EMPTY_META
   ) as CommandDescriptor["meta"];
   const parser = (
-    isRecord(source[parserTag]) ? source[parserTag] : {}
+    isRecord(source[parserTag]) ? source[parserTag] : EMPTY_PARSER
   ) as CommandDescriptor["parser"];
-  const entries: Entry[] = [];
 
-  for (const key of Object.keys(source)) {
+  const keys = Object.keys(source);
+  const entries: Entry[] = [];
+  let argCount = 0;
+  let lastVariadicArgKey: string | undefined;
+  let lastVariadicArgIndex = -1;
+  let restCount = 0;
+  let firstRestKey: string | undefined;
+  let secondRestKey: string | undefined;
+  let restKeys: string[] | undefined;
+  let hasChildren = false;
+
+  const ownSpellings = new Map<string, string>();
+  const subtreeKeys = new Map<string, string | readonly string[]>();
+  let ownOptionKeys: Set<string> | undefined;
+
+  for (let i = 0; i < keys.length; i++) {
+    const key = keys[i] as string;
     const value = source[key];
     if (!isRecord(value)) {
       issues.push(
         error("invalid-member", `"${key}" is not a command member`, [key]),
       );
-    } else if (memberTag in value) {
-      entries.push({
-        key,
-        type: "member",
-        member: value[memberTag] as MemberDescriptor,
-      });
+      continue;
+    }
+    if (memberTag in value) {
+      const m = value[memberTag] as MemberDescriptor;
+      entries.push({ key, type: "member", member: m });
+      subtreeKeys.set(key, key);
+      const { kind, config } = m;
+      if (kind === "argument") {
+        if (config.multiple === true) {
+          if (lastVariadicArgKey !== undefined) {
+            issues.push(
+              error(
+                "variadic-not-last",
+                `variadic argument "${lastVariadicArgKey}" must be the last argument`,
+                [lastVariadicArgKey],
+              ),
+            );
+          }
+          lastVariadicArgKey = key;
+          lastVariadicArgIndex = argCount;
+        }
+        argCount++;
+        if (config.name !== undefined && !validName(config.name)) {
+          pushInvalidName(key, config.name, issues);
+        }
+      } else if (kind === "rest") {
+        restCount++;
+        if (restCount === 1) firstRestKey = key;
+        else if (restCount === 2) {
+          secondRestKey = key;
+          restKeys = [firstRestKey as string, key];
+        } else {
+          restKeys?.push(key);
+        }
+        if (config.name !== undefined && !validName(config.name)) {
+          pushInvalidName(key, config.name, issues);
+        }
+      } else {
+        // option, flag, count
+        if (hasChildren) {
+          if (ownOptionKeys === undefined) ownOptionKeys = new Set();
+          ownOptionKeys.add(key);
+        }
+        const name: string = config.name ?? kebab(key);
+        if (!validName(name)) pushInvalidName(key, name, issues);
+        addSpelling(ownSpellings, spell(name), key, issues);
+        const alias = config.alias;
+        if (typeof alias === "string") {
+          if (!validName(alias)) pushInvalidName(key, alias, issues);
+          addSpelling(ownSpellings, spell(alias), key, issues);
+        } else if (alias !== undefined) {
+          for (let j = 0; j < alias.length; j++) {
+            const a = alias[j] as string;
+            if (!validName(a)) pushInvalidName(key, a, issues);
+            addSpelling(ownSpellings, spell(a), key, issues);
+          }
+        }
+        if (kind === "flag" && config.negatable === true) {
+          addSpelling(ownSpellings, `--no-${name}`, key, issues);
+        }
+        if (config.env !== undefined) {
+          if (typeof config.env !== "string" || config.env.length === 0) {
+            issues.push(
+              error("invalid-env", `"${key}" env must be a non-empty string`, [
+                key,
+              ]),
+            );
+          } else if (config.multiple === true) {
+            issues.push(
+              error(
+                "env-with-multiple",
+                `"${key}" is multiple and cannot be bound to an environment variable`,
+                [key],
+              ),
+            );
+          }
+        }
+      }
     } else if (commandTag in value) {
+      hasChildren = true;
       entries.push({
         key,
         type: "command",
         command: value[commandTag] as CommandDescriptor,
       });
     } else if (lazyTag in value) {
+      hasChildren = true;
       entries.push({
         key,
         type: "lazy",
@@ -96,10 +199,141 @@ export function command<const M extends Members>(
     }
   }
 
-  checkMeta(meta, parser, issues);
-  checkMembers(entries, issues);
-  checkScope(entries, meta, issues);
-  const subtree = checkInheritance(entries, issues);
+  if (lastVariadicArgKey !== undefined && lastVariadicArgIndex < argCount - 1) {
+    issues.push(
+      error(
+        "variadic-not-last",
+        `variadic argument "${lastVariadicArgKey}" must be the last argument`,
+        [lastVariadicArgKey],
+      ),
+    );
+  }
+  if (restCount > 1 && restKeys !== undefined) {
+    issues.push(
+      error(
+        "multiple-rest",
+        `only one rest() member is allowed, found ${restKeys.map((r) => `"${r}"`).join(", ")}`,
+        [secondRestKey as string],
+      ),
+    );
+  }
+
+  if (meta !== EMPTY_META || parser !== EMPTY_PARSER) {
+    checkMeta(meta, parser, issues);
+  }
+
+  let subtree: Map<string, string> = ownSpellings;
+  if (hasChildren) {
+    if (ownOptionKeys === undefined) ownOptionKeys = new Set();
+    for (let i = 0; i < entries.length; i++) {
+      const e = entries[i] as Entry;
+      if (
+        e.type === "member" &&
+        (e.member.kind === "option" ||
+          e.member.kind === "flag" ||
+          e.member.kind === "count")
+      ) {
+        ownOptionKeys.add(e.key);
+      }
+    }
+    if (argCount > 0) {
+      issues.push(
+        error(
+          "arguments-with-commands",
+          "a command cannot declare both positional arguments and subcommands: the first token would be ambiguous",
+        ),
+      );
+    }
+    if (ownOptionKeys.has("command")) {
+      issues.push(
+        error(
+          "ancestor-collision",
+          `output key "command" in "command" collides with an inherited option of the same key`,
+          ["command"],
+        ),
+      );
+    }
+    const seenCmd = new Map<string, string>();
+    subtree = new Map(ownSpellings);
+    for (let i = 0; i < entries.length; i++) {
+      const entry = entries[i] as Entry;
+      if (entry.type === "member") continue;
+      const cfg =
+        entry.type === "command" ? entry.command.meta : entry.lazy.config;
+      const cname = cfg.name ?? kebab(entry.key);
+      checkCmdName(seenCmd, entry.key, cname, issues);
+      const alias = cfg.alias;
+      if (typeof alias === "string") {
+        checkCmdName(seenCmd, entry.key, alias, issues);
+      } else if (alias !== undefined) {
+        for (let j = 0; j < alias.length; j++) {
+          checkCmdName(seenCmd, entry.key, alias[j] as string, issues);
+        }
+      }
+      if (entry.type === "command") {
+        let hadSpellingCollision = false;
+        for (const [spelling, where] of entry.command.subtree) {
+          const ancestorKey = ownSpellings.get(spelling);
+          if (ancestorKey !== undefined) {
+            hadSpellingCollision = true;
+            issues.push(
+              error(
+                "ancestor-collision",
+                `${spelling} in "${entry.key}" (${where}) collides with option "${ancestorKey}" inherited from its parent`,
+                [entry.key],
+              ),
+            );
+          } else if (!subtree.has(spelling)) {
+            subtree.set(spelling, `${entry.key} ${where}`.trim());
+          }
+        }
+        for (const [k, relPath] of entry.command.subtreeKeys) {
+          if (ownOptionKeys.has(k) || k === "command") {
+            if (!hadSpellingCollision) {
+              const fullPath =
+                typeof relPath === "string"
+                  ? [entry.key, relPath]
+                  : [entry.key, ...relPath];
+              issues.push(
+                error(
+                  "ancestor-collision",
+                  `output key "${k}" in "${fullPath.join(" ")}" collides with an inherited option of the same key`,
+                  fullPath,
+                ),
+              );
+            }
+          } else if (!subtreeKeys.has(k)) {
+            subtreeKeys.set(
+              k,
+              typeof relPath === "string"
+                ? [entry.key, relPath]
+                : [entry.key, ...relPath],
+            );
+          }
+        }
+      }
+    }
+    if (
+      meta.defaultCommand !== undefined &&
+      !seenCmd.has(meta.defaultCommand)
+    ) {
+      issues.push(
+        error(
+          "unknown-default-command",
+          `defaultCommand "${meta.defaultCommand}" does not match any subcommand`,
+          ["defaultCommand"],
+        ),
+      );
+    }
+  } else if (meta.defaultCommand !== undefined) {
+    issues.push(
+      error(
+        "unknown-default-command",
+        `defaultCommand "${meta.defaultCommand}" is set but the command has no subcommands`,
+        ["defaultCommand"],
+      ),
+    );
+  }
 
   if (issues.length > 0) throw new DefinitionError(issues);
 
@@ -110,8 +344,60 @@ export function command<const M extends Members>(
       parser,
       extensions: extensionsOf(source),
       subtree,
+      subtreeKeys,
     } satisfies CommandDescriptor),
   }) as unknown as Command<never, never>;
+}
+
+function pushInvalidName(key: string, name: unknown, issues: Issue[]): void {
+  issues.push(
+    error(
+      "invalid-name",
+      `"${key}" has an unusable name ${JSON.stringify(name)}: names must be non-empty, not start with "-" and contain no whitespace or "="`,
+      [key],
+    ),
+  );
+}
+
+function addSpelling(
+  seen: Map<string, string>,
+  spelling: string,
+  key: string,
+  issues: Issue[],
+): void {
+  const other = seen.get(spelling);
+  if (other !== undefined && other !== key) {
+    issues.push(
+      error(
+        "duplicate-spelling",
+        `${spelling} is ambiguous: used by both "${other}" and "${key}"`,
+        [key],
+      ),
+    );
+  } else {
+    seen.set(spelling, key);
+  }
+}
+
+function checkCmdName(
+  seen: Map<string, string>,
+  key: string,
+  name: string,
+  issues: Issue[],
+): void {
+  if (!validName(name)) pushInvalidName(key, name, issues);
+  const other = seen.get(name);
+  if (other !== undefined && other !== key) {
+    issues.push(
+      error(
+        "duplicate-command",
+        `command name "${name}" is used by both "${other}" and "${key}"`,
+        [key],
+      ),
+    );
+  } else {
+    seen.set(name, key);
+  }
 }
 
 function checkMeta(
@@ -119,19 +405,44 @@ function checkMeta(
   parser: CommandDescriptor["parser"],
   issues: Issue[],
 ): void {
-  const text = ["name", "version", "description", "defaultCommand"] as const;
-  for (const field of text) {
-    const value = meta[field];
-    if (
-      value !== undefined &&
-      (typeof value !== "string" || value.length === 0)
-    ) {
-      issues.push(
-        error("invalid-meta", `meta ${field} must be a non-empty string`, [
-          field,
-        ]),
-      );
-    }
+  if (
+    meta.name !== undefined &&
+    (typeof meta.name !== "string" || meta.name.length === 0)
+  ) {
+    issues.push(
+      error("invalid-meta", "meta name must be a non-empty string", ["name"]),
+    );
+  }
+  if (
+    meta.version !== undefined &&
+    (typeof meta.version !== "string" || meta.version.length === 0)
+  ) {
+    issues.push(
+      error("invalid-meta", "meta version must be a non-empty string", [
+        "version",
+      ]),
+    );
+  }
+  if (
+    meta.description !== undefined &&
+    (typeof meta.description !== "string" || meta.description.length === 0)
+  ) {
+    issues.push(
+      error("invalid-meta", "meta description must be a non-empty string", [
+        "description",
+      ]),
+    );
+  }
+  if (
+    meta.defaultCommand !== undefined &&
+    (typeof meta.defaultCommand !== "string" ||
+      meta.defaultCommand.length === 0)
+  ) {
+    issues.push(
+      error("invalid-meta", "meta defaultCommand must be a non-empty string", [
+        "defaultCommand",
+      ]),
+    );
   }
   if (
     meta.examples !== undefined &&
@@ -157,270 +468,25 @@ function checkMeta(
       ]),
     );
   }
-  for (const field of ["shortGroups", "shortAttachedValues"] as const) {
-    if (parser[field] !== undefined && typeof parser[field] !== "boolean") {
-      issues.push(
-        error("invalid-parser", `parser ${field} must be a boolean`, [field]),
-      );
-    }
-  }
-}
-
-function checkNames(
-  key: string,
-  names: readonly string[],
-  issues: Issue[],
-): void {
-  for (const name of names) {
-    if (!validName(name)) {
-      issues.push(
-        error(
-          "invalid-name",
-          `"${key}" has an unusable name ${JSON.stringify(name)}: names must be non-empty, not start with "-" and contain no whitespace or "="`,
-          [key],
-        ),
-      );
-    }
-  }
-}
-
-function checkMembers(entries: readonly Entry[], issues: Issue[]): void {
-  const args = entries.filter(
-    (e) => e.type === "member" && e.member.kind === "argument",
-  );
-  args.forEach((entry, index) => {
-    if (
-      entry.type === "member" &&
-      entry.member.config.multiple === true &&
-      index < args.length - 1
-    ) {
-      issues.push(
-        error(
-          "variadic-not-last",
-          `variadic argument "${entry.key}" must be the last argument`,
-          [entry.key],
-        ),
-      );
-    }
-  });
-  const rests = entries.filter(
-    (e) => e.type === "member" && e.member.kind === "rest",
-  );
-  if (rests.length > 1) {
-    issues.push(
-      error(
-        "multiple-rest",
-        `only one rest() member is allowed, found ${rests.map((r) => `"${r.key}"`).join(", ")}`,
-        [rests[1]?.key],
-      ),
-    );
-  }
-
-  for (const entry of entries) {
-    if (entry.type !== "member") continue;
-    const { kind, config } = entry.member;
-    if (kind === "argument" || kind === "rest") {
-      if (config.name !== undefined)
-        checkNames(entry.key, [config.name], issues);
-      continue;
-    }
-    checkNames(
-      entry.key,
-      [config.name ?? kebab(entry.key), ...toList(config.alias)],
-      issues,
-    );
-    if (config.env !== undefined) {
-      if (typeof config.env !== "string" || config.env.length === 0) {
-        issues.push(
-          error(
-            "invalid-env",
-            `"${entry.key}" env must be a non-empty string`,
-            [entry.key],
-          ),
-        );
-      } else if (config.multiple === true) {
-        issues.push(
-          error(
-            "env-with-multiple",
-            `"${entry.key}" is multiple and cannot be bound to an environment variable`,
-            [entry.key],
-          ),
-        );
-      }
-    }
-  }
-
-  const seen = new Map<string, string>();
-  for (const entry of entries) {
-    if (entry.type !== "member" || !optionKinds.has(entry.member.kind))
-      continue;
-    for (const spelling of spellingsOf(entry.key, entry.member)) {
-      const other = seen.get(spelling);
-      if (other !== undefined && other !== entry.key) {
-        issues.push(
-          error(
-            "duplicate-spelling",
-            `${spelling} is ambiguous: used by both "${other}" and "${entry.key}"`,
-            [entry.key],
-          ),
-        );
-      } else seen.set(spelling, entry.key);
-    }
-  }
-}
-
-function checkScope(
-  entries: readonly Entry[],
-  meta: CommandDescriptor["meta"],
-  issues: Issue[],
-): void {
-  const children = entries.filter((e) => e.type !== "member");
-  if (children.length === 0) {
-    if (meta.defaultCommand !== undefined) {
-      issues.push(
-        error(
-          "unknown-default-command",
-          `defaultCommand "${meta.defaultCommand}" is set but the command has no subcommands`,
-          ["defaultCommand"],
-        ),
-      );
-    }
-    return;
-  }
   if (
-    entries.some((e) => e.type === "member" && e.member.kind === "argument")
+    parser.shortGroups !== undefined &&
+    typeof parser.shortGroups !== "boolean"
   ) {
     issues.push(
-      error(
-        "arguments-with-commands",
-        "a command cannot declare both positional arguments and subcommands: the first token would be ambiguous",
-      ),
+      error("invalid-parser", "parser shortGroups must be a boolean", [
+        "shortGroups",
+      ]),
     );
   }
-  const seen = new Map<string, string>();
-  for (const entry of children) {
-    const descriptor =
-      entry.type === "command"
-        ? entry.command
-        : (entry as { lazy: LazyDescriptor }).lazy;
-    const names = commandNames(entry.key, descriptor);
-    checkNames(entry.key, names, issues);
-    for (const name of names) {
-      const other = seen.get(name);
-      if (other !== undefined && other !== entry.key) {
-        issues.push(
-          error(
-            "duplicate-command",
-            `command name "${name}" is used by both "${other}" and "${entry.key}"`,
-            [entry.key],
-          ),
-        );
-      } else seen.set(name, entry.key);
-    }
-  }
-  if (meta.defaultCommand !== undefined && !seen.has(meta.defaultCommand)) {
+  if (
+    parser.shortAttachedValues !== undefined &&
+    typeof parser.shortAttachedValues !== "boolean"
+  ) {
     issues.push(
-      error(
-        "unknown-default-command",
-        `defaultCommand "${meta.defaultCommand}" does not match any subcommand`,
-        ["defaultCommand"],
-      ),
+      error("invalid-parser", "parser shortAttachedValues must be a boolean", [
+        "shortAttachedValues",
+      ]),
     );
-  }
-}
-
-function checkInheritance(
-  entries: readonly Entry[],
-  issues: Issue[],
-): ReadonlyMap<string, string> {
-  const own = new Map<string, string>();
-  for (const entry of entries) {
-    if (entry.type !== "member" || !optionKinds.has(entry.member.kind))
-      continue;
-    for (const spelling of spellingsOf(entry.key, entry.member))
-      own.set(spelling, entry.key);
-  }
-  const subtree = new Map(own);
-  for (const entry of entries) {
-    if (entry.type !== "command") continue;
-    for (const [spelling, where] of entry.command.subtree) {
-      const ancestorKey = own.get(spelling);
-      if (ancestorKey !== undefined) {
-        issues.push(
-          error(
-            "ancestor-collision",
-            `${spelling} in "${entry.key}" (${where}) collides with option "${ancestorKey}" inherited from its parent`,
-            [entry.key],
-          ),
-        );
-      } else if (!subtree.has(spelling))
-        subtree.set(spelling, `${entry.key} ${where}`.trim());
-    }
-  }
-  checkOutputKeys(entries, new Set(), issues);
-  return subtree;
-}
-
-function checkOutputKeys(
-  entries: readonly Entry[],
-  inherited: ReadonlySet<string>,
-  issues: Issue[],
-  path: readonly string[] = [],
-): void {
-  const own = new Set(
-    entries.flatMap((entry) =>
-      entry.type === "member" && optionKinds.has(entry.member.kind)
-        ? [entry.key]
-        : [],
-    ),
-  );
-  const children = entries.filter((entry) => entry.type !== "member");
-  const collisions = new Set<string>();
-  for (const entry of entries) {
-    if (entry.type !== "member" || !inherited.has(entry.key)) continue;
-    if (collisions.has(entry.key)) continue;
-    collisions.add(entry.key);
-    const memberPath = [...path, entry.key];
-    if (
-      !issues.some(
-        (issue) =>
-          issue.code === "ancestor-collision" &&
-          issue.path?.[0] === memberPath[0],
-      )
-    )
-      issues.push(
-        error(
-          "ancestor-collision",
-          `output key "${entry.key}" in "${memberPath.join(" ")}" collides with an inherited option of the same key`,
-          memberPath,
-        ),
-      );
-  }
-  if (children.length > 0 && own.has("command")) {
-    const commandPath = [...path, "command"];
-    if (
-      !issues.some(
-        (issue) =>
-          issue.code === "ancestor-collision" &&
-          issue.path?.[0] === commandPath[0],
-      )
-    )
-      issues.push(
-        error(
-          "ancestor-collision",
-          `output key "command" in "${commandPath.join(" ")}" collides with an inherited option of the same key`,
-          commandPath,
-        ),
-      );
-  }
-  const active = new Set([...inherited, ...own]);
-  if (children.length > 0) active.add("command");
-  for (const entry of children) {
-    if (entry.type === "command")
-      checkOutputKeys(entry.command.entries, active, issues, [
-        ...path,
-        entry.key,
-      ]);
   }
 }
 
