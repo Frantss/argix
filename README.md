@@ -25,6 +25,8 @@ if (
 
 ## Parse arguments
 
+Install `@argix/describe` alongside `@argix/parse`. The parser uses it as a peer dependency so both packages share the same symbols.
+
 `@argix/parse` accepts an explicit argument vector. Pass environment variables or configuration values as options when needed. For example, with Valibot:
 
 ```ts
@@ -91,4 +93,7 @@ bun run format
 bun run typecheck
 bun run test
 bun run build
+bun run test:consumer
 ```
+
+With Node.js and Deno installed, `bun run test:packed` checks the published file layout and runs the same consumer on Bun, Node.js and Deno.

@@ -47,3 +47,10 @@ if (!result.data.force || result.sources.force !== "cli")
   throw new Error("Unexpected parse result");
 
 export const cliSchema = schema(cli);
+const invalid = await cliSchema["~standard"].validate([
+  "explicit-nested",
+  "--verbose",
+  "--force",
+]);
+if (invalid.issues?.[0]?.message !== "Unexpected combined flags")
+  throw new Error("Missing command validation");

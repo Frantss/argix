@@ -33,7 +33,12 @@
     "test": "bun test"
   },
   "dependencies": {
-    "@argix/describe": "workspace:^",
     "@standard-schema/spec": "^1.0.0"
+  },
+  "peerDependencies": {
+    "@argix/describe": "workspace:^"
+  },
+  "devDependencies": {
+    "@argix/describe": "workspace:*"
   }
 }

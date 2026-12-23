@@ -16,12 +16,13 @@ Argix is a Bun workspace for development (dependencies, linting, formatting and 
    - Keep the portable description format open. Use the Aegeus fixture to map fields against the [OpenCLI proposal](https://opencli.org/), the [Usage spec](https://usage.jdx.dev/spec/) and [argv grammar](https://usage.jdx.dev/spec/argv); record mappings and divergences without selecting a canonical external format.
    - Use the existing Aegeus CLI as a focused fixture: describe the default `analyze` command and nested `inspect coupling <repo-relative-file> [repo]`, including representative options such as repeatable `--include`, `--no-cache`, and `--ref`. Verify that descriptions preserve names, positional order, aliases/metadata where declared, and command nesting without requiring command execution.
 
-3. **Parser — next**
+3. **Parser — `@argix/parse`**
    - The parser consumes declarations made with the description API. It interprets argv according to the parsing contract, with Standard Schema-compatible value validation and inferred outputs; it does not implement or execute application commands.
    - Keep parsing separate from I/O, process exit, execution and terminal rendering. Expose a documented adapter boundary for Standard Schema; do not make the description package depend on parser execution.
+   - Share `@argix/describe` as a peer dependency. Verify that packed consumers can use `[validate]` and `schema(cli)` across Bun, Node.js and Deno.
    - Use conformance cases for tokenization, nested commands, defaults, validation, errors and the agreed edge cases.
 
-4. **Terminal — later**
+4. **Terminal — next**
    - Build help and diagnostics as consumers of the description and parser results. Keep terminal I/O out of the description and parser packages.
    - Add prompts as a separate capability after help and diagnostics; applications retain control of prompting and validation flow.
 

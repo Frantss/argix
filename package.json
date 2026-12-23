@@ -12,7 +12,8 @@
     "format": "biome format --write .",
     "typecheck": "bun run --filter @argix/describe build && bun run --workspaces typecheck",
     "test": "bun run --filter @argix/describe build && bun test",
-    "test:consumer": "bun run build && tsc --target ES2022 --module NodeNext --moduleResolution NodeNext --strict --declaration --emitDeclarationOnly --skipLibCheck false --typeRoots ./dist/consumer/empty-types --outDir ./dist/consumer tests/consumer/cli.ts && bun tests/consumer/cli.ts"
+    "test:consumer": "bun run build && tsc --target ES2022 --module NodeNext --moduleResolution NodeNext --strict --declaration --emitDeclarationOnly --skipLibCheck false --typeRoots ./dist/consumer/empty-types --outDir ./dist/consumer tests/consumer/cli.ts && bun tests/consumer/cli.ts",
+    "test:packed": "bun run build && sh tests/consumer/packed.sh"
   },
   "devDependencies": {
     "@argix/describe": "workspace:*",

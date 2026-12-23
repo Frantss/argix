@@ -24,8 +24,13 @@
       "name": "@argix/parse",
       "version": "0.1.0",
       "dependencies": {
-        "@argix/describe": "workspace:^",
         "@standard-schema/spec": "^1.0.0",
+      },
+      "devDependencies": {
+        "@argix/describe": "workspace:*",
+      },
+      "peerDependencies": {
+        "@argix/describe": "workspace:^",
       },
     },
   },
