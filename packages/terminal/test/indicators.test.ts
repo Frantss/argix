@@ -46,7 +46,7 @@ test("multiselect uses cursor and checkboxes", async () => {
   );
   expect(out).toContain("[space] toggle  [a] all  [n] none  [i] invert");
   expect(out).toContain("❯ ■ Alpha");
-  expect(out).toContain("  □ Beta\r\n\r\n[space] toggle");
+  expect(out).toContain("  □ Beta\r\n[space] toggle");
   expect(out).toContain("◇  Many  Alpha");
 });
 
@@ -68,7 +68,7 @@ test("grouped prompts prefix remaining lines with the rail", async () => {
   expect(out).toStartWith("◆  Name\r\n│  ❯");
   expect(out).not.toContain("│  ◇");
   expect(out).toContain("│  ❯ x");
-  expect(out).toContain("│  ❯ x\r\n│  \r\n│  [enter] submit");
+  expect(out).toContain("│  ❯ x\r\n│  [enter] submit");
   expect(out).toContain("◇  Name  x");
 });
 
@@ -88,9 +88,9 @@ test("keycaps use subtle truecolor surfaces and brackets on other terminals", as
   const term = terminal({ keys: ["\r"], env: { COLORTERM: "truecolor" } });
   await term.multiselect("Targets", { options });
   expect(term.stderr.text).toContain(
-    "38;2;206;202;192;48;2;34;36;32mspace\x1b[0m",
+    "38;2;206;202;192;48;2;34;36;32m space \x1b[0m",
   );
-  expect(term.stderr.text).toContain("32ma\x1b[0m");
+  expect(term.stderr.text).toContain("32m a \x1b[0m");
   expect(
     term.stderr.text
       .split("\r\n")
@@ -102,7 +102,7 @@ test("keycaps use subtle truecolor surfaces and brackets on other terminals", as
   });
   await light.input("Name");
   expect(light.stderr.text).toContain(
-    "38;2;87;87;80;48;2;239;237;229menter\x1b[0m",
+    "38;2;87;87;80;48;2;239;237;229m enter \x1b[0m",
   );
   const basic = terminal({ keys: ["\r"] });
   await basic.input("Name");

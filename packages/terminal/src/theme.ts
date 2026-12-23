@@ -48,5 +48,5 @@ export function keycapStyle(
     palette === light
       ? "38;2;87;87;80;48;2;239;237;229"
       : "38;2;206;202;192;48;2;34;36;32";
-  return (key) => new StyledText(codes, [key]);
+  return (key) => new StyledText(codes, [` ${key} `]);
 }

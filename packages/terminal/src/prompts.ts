@@ -236,7 +236,6 @@ async function interact<T>(
       }
       lines.push(line);
     }
-    lines.push("");
     const submit: [string, string] = [
       config.multiline ? "ctrl+d" : "enter",
       "submit",
