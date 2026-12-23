@@ -1,0 +1,54 @@
+import { expect, test } from "bun:test";
+import { terminal } from "../src/memory.js";
+
+test("Unicode activity completion uses check and cross indicators", () => {
+  const term = terminal();
+  term.spinner("Saved").success();
+  term.spinner("Failed").error();
+  expect(term.stderr.text).toBe("✔  Saved\n✖  Failed\n");
+});
+
+test("groups share one indicator column with the progress bar", async () => {
+  const term = terminal({ interactive: true, colors: false });
+  await term.group(async (g) => {
+    g.intro("Upload");
+    const p = g.progress("Files", { total: 5 });
+    p.update(3);
+    await Bun.sleep(180);
+    p.finish("Saved");
+    g.outro("Done");
+  });
+  expect(term.stderr.text).toStartWith(
+    "╭  Upload\n◐  Files  ████████████░░░░░░░░  60%",
+  );
+  expect(term.stderr.text).toEndWith("✔  Saved\n╰  Done\n");
+});
+
+test("ASCII progress retains counts with motion disabled", async () => {
+  const term = terminal({
+    unicode: false,
+    interactive: true,
+    colors: false,
+    motion: false,
+  });
+  const p = term.progress("Files", { total: 5 });
+  p.update(3);
+  await Bun.sleep(180);
+  p.finish();
+  expect(term.stderr.text).toContain(".  Files  ############--------  3/5");
+  expect(term.stderr.text).toEndWith("ok  Files\n");
+});
+
+test("narrow terminals retain the percentage", async () => {
+  const term = terminal({
+    columns: 20,
+    interactive: true,
+    colors: false,
+    motion: false,
+  });
+  const p = term.progress("Files", { total: 8 });
+  p.update(4);
+  await Bun.sleep(180);
+  p.finish();
+  expect(term.stderr.text).toContain("50%");
+});

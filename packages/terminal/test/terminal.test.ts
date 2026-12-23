@@ -11,7 +11,7 @@ test("formatting follows the output stream and feedback stays on stderr", () => 
   term.success("done");
   term.error("failed");
   expect(term.stdout.text).toBe("one two three\n");
-  expect(term.stderr.text).toBe("i  loaded\n!  warning\n✓  done\n×  failed\n");
+  expect(term.stderr.text).toBe("●  loaded\n▲  warning\n✔  done\n✖  failed\n");
   const mono = terminal({
     interactive: true,
     env: { NO_COLOR: "1" },
@@ -34,7 +34,7 @@ test("groups collect typed responses and stop on cancellation", async () => {
     return { name, valid };
   });
   expect(result).toEqual({ success: false, reason: "cancelled" });
-  expect(term.stderr.text).toContain("┌  Setup");
+  expect(term.stderr.text).toContain("╭  Setup");
   expect(term.stderr.text).toContain("│");
   expect(term.stderr.text).not.toContain("Created");
   expect(term.stdout.text).toBe("");
@@ -46,7 +46,7 @@ test("groups collect typed responses and stop on cancellation", async () => {
       return value;
     }),
   ).toEqual({ success: true, data: "a" });
-  expect(ok.stderr.text).toEndWith("└  a\n");
+  expect(ok.stderr.text).toEndWith("╰  a\n");
   await expect(
     ok.group(() => {
       throw new Error("fault");
@@ -83,7 +83,7 @@ test("quick tasks stay quiet and explicit summaries survive pipes", async () => 
   const spinner = term.spinner("Check");
   spinner.update("Check 2");
   spinner.error("Failed");
-  expect(term.stderr.text).toBe("✓  Loaded 42\n✓  Saved\n×  Failed\n");
+  expect(term.stderr.text).toBe("✔  Loaded 42\n✔  Saved\n✖  Failed\n");
   expect(() => term.progress("bad", { total: 0 })).toThrow(RangeError);
   await expect(
     term.task("fails", async () => {
@@ -100,8 +100,8 @@ test("active progress clears on completion and abort", async () => {
     bar.update(4);
     await Bun.sleep(180);
     bar.finish();
-    expect(term.stderr.text).toContain("4/10");
-    expect(term.stderr.text).toEndWith("✓  Files\n");
+    expect(term.stderr.text).toContain("40%");
+    expect(term.stderr.text).toEndWith("✔  Files\n");
     scoped.spinner("Working");
     controller.abort();
   }, controller.signal);

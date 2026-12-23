@@ -84,24 +84,27 @@ export function createTerminal(
   }
   function host(grouped: boolean): PromptHost {
     const rail = grouped ? theme.muted(unicode ? "│  " : "|  ") : undefined;
-    const prefix = (value: Text) =>
-      rail !== undefined ? text(rail, value) : value;
+    const prefix = (value: Text, row = 0) =>
+      rail !== undefined && (!unicode || row > 0) ? text(rail, value) : value;
     return {
       signal,
       interactive,
       unicode,
       get columns() {
-        return Math.max(1, (stderr.columns || 80) - (grouped ? 3 : 0));
+        return Math.max(
+          1,
+          (stderr.columns || 80) - (grouped && !unicode ? 3 : 0),
+        );
       },
       keys: (cancel) => stdin.keys(signal, cancel),
       style: (role, value) => theme[role](value),
       draw(lines) {
         erase();
         const body = lines
-          .map((line) =>
+          .map((line, row) =>
             encodeStderr(
               truncate(
-                prefix(line),
+                prefix(line, row),
                 Math.max(1, (stderr.columns || 80) - 1),
                 unicode ? "…" : ".",
               ),
@@ -135,12 +138,12 @@ export function createTerminal(
     signal,
     write,
     line: (value = "") => stdout.write(`${encodeStdout(value)}\n`),
-    info: (value) => log(text(theme.accent("i"), "  ", value)),
+    info: (value) => log(text(theme.accent(unicode ? "●" : "i"), "  ", value)),
     success: (value) =>
-      log(text(theme.success(unicode ? "✓" : "ok"), "  ", value)),
-    warn: (value) => log(text(theme.warning("!"), "  ", value)),
+      log(text(theme.success(unicode ? "✔" : "ok"), "  ", value)),
+    warn: (value) => log(text(theme.warning(unicode ? "▲" : "!"), "  ", value)),
     error: (value) =>
-      log(text(theme.error(unicode ? "×" : "error"), "  ", value)),
+      log(text(theme.error(unicode ? "✖" : "error"), "  ", value)),
     input: (message, config) => getPrompts().input(message, config),
     password: (message, config) => getPrompts().password(message, config),
     confirm: (message, config) => getPrompts().confirm(message, config),
@@ -159,9 +162,9 @@ export function createTerminal(
           ...groupPrompts(panel),
           ...work,
           intro: (title) =>
-            log(text(theme.accent(unicode ? "┌" : "+"), "  ", bold(title))),
+            log(text(theme.accent(unicode ? "╭" : "+"), "  ", bold(title))),
           outro: (message) =>
-            log(text(theme.success(unicode ? "└" : "+"), "  ", message)),
+            log(text(theme.success(unicode ? "╰" : "+"), "  ", message)),
         });
         return { success: true, data };
       } catch (error) {

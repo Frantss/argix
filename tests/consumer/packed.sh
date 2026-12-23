@@ -18,7 +18,7 @@ deno run --no-config --node-modules-dir=manual cli.mjs
 check_output() {
   "$@" app.mjs --print >out 2>err
   test "$(cat out)" = '{"print":true}'
-  test "$(cat err)" = 'i  reading'
+  test "$(cat err)" = '●  reading'
   "$@" app.mjs --version >out 2>err
   test "$(cat out)" = 'check 1.0'
   test ! -s err

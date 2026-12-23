@@ -1,5 +1,5 @@
 import type { PromptHost } from "./runtime.js";
-import { type Text, text } from "./text.js";
+import { type Text, text, width } from "./text.js";
 
 export interface TaskOptions<T> {
   readonly success?: Text | ((value: T) => Text);
@@ -10,7 +10,7 @@ export function activities(host: PromptHost, motion: boolean) {
   let stop: (() => void) | undefined;
   function spinner(label: Text) {
     stop?.();
-    const frames = host.unicode ? "⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏" : "|/-\\";
+    const frames = host.unicode ? "◐◓◑◒" : "|/-\\";
     let index = 0;
     let active = true;
     let visible = false;
@@ -58,13 +58,13 @@ export function activities(host: PromptHost, motion: boolean) {
       stop: cancel,
       success(message: Text = label) {
         end(
-          text(host.style("success", host.unicode ? "✓" : "ok"), "  ", message),
+          text(host.style("success", host.unicode ? "✔" : "ok"), "  ", message),
         );
       },
       error(message: Text = label) {
         end(
           text(
-            host.style("error", host.unicode ? "×" : "error"),
+            host.style("error", host.unicode ? "✖" : "error"),
             "  ",
             message,
           ),
@@ -79,17 +79,19 @@ export function activities(host: PromptHost, motion: boolean) {
     if (!(total > 0 && Number.isFinite(total)))
       throw new RangeError("Expected a positive total");
     const current = spinner(label);
+    const reserved = host.unicode ? width(label) + 12 : 40;
     function update(value: number) {
       const count = Math.max(0, Math.min(total, value));
-      const cols = Math.max(0, Math.min(20, host.columns - 40));
+      const cols = Math.max(0, Math.min(20, host.columns - reserved));
       const filled = Math.round((cols * count) / total);
+      const percent = Math.round((count / total) * 100);
       current.update(
         text(
           label,
           "  ",
-          host.style("accent", (host.unicode ? "━" : "#").repeat(filled)),
-          host.style("muted", (host.unicode ? "─" : "-").repeat(cols - filled)),
-          `  ${count}/${total}`,
+          host.style("accent", (host.unicode ? "█" : "#").repeat(filled)),
+          host.style("muted", (host.unicode ? "░" : "-").repeat(cols - filled)),
+          host.unicode ? `  ${percent}%` : `  ${count}/${total}`,
         ),
       );
     }

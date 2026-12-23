@@ -123,8 +123,10 @@ async function interact<T>(
   const searchable = config.searchable ?? (!choice || !!provider);
   const accent = (v: Text) => host.style("accent", v);
   const muted = (v: Text) => host.style("muted", v);
-  const tick = host.unicode ? "✓" : "ok";
-  const pointer = host.unicode ? "›" : ">";
+  const pointer = host.unicode ? "❯" : ">";
+  const radio = host.unicode && kind === "select";
+  const checked = host.unicode ? "☑ " : "[x] ";
+  const unchecked = host.unicode ? "☐ " : "[ ] ";
   const bullet = host.unicode ? "•" : "*";
   const selected = new Map<unknown, Text>();
   let query =
@@ -158,14 +160,22 @@ async function interact<T>(
   }
   function paint() {
     if (closed || host.signal.aborted) return;
-    const lines: Text[] = [accent(message)];
+    const lines: Text[] = [
+      host.unicode ? accent(text("◆  ", message)) : accent(message),
+    ];
     if (confirm)
       lines.push(
-        text(
-          answer ? accent(`${pointer} Yes`) : "  Yes",
-          "   ",
-          answer ? "  No" : accent(`${pointer} No`),
-        ),
+        host.unicode
+          ? text(
+              answer ? accent("● Yes") : "○ Yes",
+              "   ",
+              answer ? "○ No" : accent("● No"),
+            )
+          : text(
+              answer ? accent(`${pointer} Yes`) : "  Yes",
+              "   ",
+              answer ? "  No" : accent(`${pointer} No`),
+            ),
       );
     else if (!choice || searchable) {
       const value = secret ? bullet.repeat([...query].length) : query;
@@ -191,10 +201,17 @@ async function interact<T>(
       const active = cursor === i;
       const mark = multiple
         ? selected.has(option.value)
-          ? "[x] "
-          : "[ ] "
+          ? checked
+          : unchecked
         : "";
-      const row = text(active ? `${pointer} ` : "  ", mark, option.label);
+      const lead = radio
+        ? active
+          ? "● "
+          : "○ "
+        : active
+          ? `${pointer} `
+          : "  ";
+      const row = text(lead, mark, option.label);
       lines.push(
         text(
           active ? accent(row) : option.disabled ? muted(row) : row,
@@ -373,7 +390,7 @@ async function interact<T>(
           continue;
         }
         committed = text(
-          host.style("success", tick),
+          host.unicode ? muted("◇") : host.style("success", "ok"),
           "  ",
           message,
           "  ",
