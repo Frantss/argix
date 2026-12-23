@@ -12,6 +12,7 @@
     "cleye": "^2.7.0",
     "commander": "^15.1.0",
     "valibot": "^1.6.0",
-    "yargs": "^18.2.1"
+    "yargs": "^18.2.1",
+    "vite-plus": "catalog:"
   }
 }

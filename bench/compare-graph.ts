@@ -1,3 +1,4 @@
+import { spawnSync } from "node:child_process";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { command, flag, meta, option } from "@argix/describe";
@@ -11,7 +12,7 @@ import {
   text,
   yellow,
 } from "@argix/terminal";
-import { terminal } from "@argix/terminal/bun";
+import { terminal } from "@argix/terminal/node";
 import type { StandardSchemaV1 } from "@standard-schema/spec";
 
 interface BundleResult {
@@ -75,9 +76,9 @@ const cli = command({
     description:
       "Render terminal and optional SVG comparison graphs for Argix benchmarks.",
     examples: [
-      "bun run bench:graph",
-      "bun run bench:graph -- --svg dist/bench-comparison.svg",
-      "bun run bench:graph -- --only perf --bar-width 36",
+      "pnpm run bench:graph",
+      "pnpm run bench:graph -- --svg dist/bench-comparison.svg",
+      "pnpm run bench:graph -- --only perf --bar-width 36",
     ],
   }),
   svg: option(optString, {
@@ -101,23 +102,20 @@ const cli = command({
   }),
 });
 
-const BENCH_DIR = resolve(import.meta.dir);
+const BENCH_DIR = resolve(import.meta.dirname);
 
 function runJsonScript<T>(scriptName: string): T {
-  const proc = Bun.spawnSync(
-    ["bun", resolve(BENCH_DIR, scriptName), "--json"],
-    {
-      cwd: resolve(BENCH_DIR, ".."),
-      stdout: "pipe",
-      stderr: "pipe",
-    },
+  const proc = spawnSync(
+    process.execPath,
+    [resolve(BENCH_DIR, scriptName), "--json"],
+    { cwd: resolve(BENCH_DIR, ".."), encoding: "utf8" },
   );
-  if (proc.exitCode !== 0) {
-    const err = new TextDecoder().decode(proc.stderr).trim();
-    throw new Error(`${scriptName} failed (exit ${proc.exitCode}): ${err}`);
+  if (proc.status !== 0) {
+    throw new Error(
+      `${scriptName} failed (exit ${proc.status}): ${proc.stderr.trim()}`,
+    );
   }
-  const raw = new TextDecoder().decode(proc.stdout);
-  return JSON.parse(raw) as T;
+  return JSON.parse(proc.stdout) as T;
 }
 
 function isArgix(name: string): boolean {

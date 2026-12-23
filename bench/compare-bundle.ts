@@ -1,8 +1,9 @@
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
+import { build } from "vite-plus/pack";
 import { brotliCompressSync, gzipSync } from "node:zlib";
 
-const BENCH_DIR = resolve(import.meta.dir);
+const BENCH_DIR = resolve(import.meta.dirname);
 const ROOT_DIR = resolve(BENCH_DIR, "..");
 const PACKAGES_DIR = join(ROOT_DIR, "packages");
 
@@ -115,26 +116,22 @@ try {
     );
     writeFileSync(entryPath, target.code);
 
-    const built = await Bun.build({
-      entrypoints: [entryPath],
-      target: "node",
+    const outDir = join(tempDir, `out_${results.length}`);
+    await build({
+      config: false,
+      entry: { bundle: entryPath },
+      outDir,
+      platform: "node",
       format: "esm",
+      fixedExtension: false,
       minify: true,
-      packages: "bundle",
-      root: BENCH_DIR,
+      dts: false,
+      clean: false,
+      logLevel: "silent",
+      deps: { alwaysBundle: [/.*/] },
     });
 
-    if (!built.success) {
-      throw new Error(
-        `Failed to bundle ${label}: ${built.logs.map((l) => l.message).join("; ")}`,
-      );
-    }
-
-    const output = built.outputs[0];
-    if (output === undefined) {
-      throw new Error(`No bundle output produced for ${label}`);
-    }
-    const bytes = Buffer.from(await output.arrayBuffer());
+    const bytes = readFileSync(join(outDir, "bundle.js"));
     results.push({
       name: label,
       category: target.category,

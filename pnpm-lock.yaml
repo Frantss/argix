@@ -235,6 +235,9 @@ importers:
       valibot:
         specifier: ^1.6.0
         version: 1.6.0(typescript@5.9.3)
+      vite-plus:
+        specifier: 'catalog:'
+        version: 1.4.0(@types/node@26.6.12)(@vitest/ui@5.0.5)(typescript@5.9.3)
       yargs:
         specifier: ^18.2.1
         version: 18.2.1
