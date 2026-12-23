@@ -1,4 +1,5 @@
 import type { StandardSchemaV1 } from "@standard-schema/spec";
+import { loadDescriptor } from "./command.js";
 import type { CommandDescriptor, Entry, LazyDescriptor } from "./descriptor.js";
 import { extensionsOf } from "./extensions.js";
 import { kebab, toList } from "./naming.js";
@@ -95,6 +96,11 @@ const defaultPolicy: ParserPolicy = {
 };
 
 const cache = new WeakMap<object, CommandInfo>();
+const lazySources = new WeakMap<
+  LazyInfo,
+  { descriptor: LazyDescriptor; parser: ParserPolicy }
+>();
+const resolved = new WeakMap<LazyInfo, Promise<CommandInfo>>();
 
 export function inspect(cli: AnyCommand): CommandInfo {
   const descriptor = (cli as unknown as Record<symbol, unknown>)[commandTag] as
@@ -201,7 +207,9 @@ function describe(
     } else if (entry.type === "command") {
       commands.push(describe(entry.command, entry.key, parser));
     } else {
-      commands.push(lazyInfo(entry.key, entry.lazy));
+      const info = lazyInfo(entry.key, entry.lazy);
+      lazySources.set(info, { descriptor: entry.lazy, parser });
+      commands.push(info);
     }
   }
   return Object.freeze({
@@ -233,4 +241,34 @@ function lazyInfo(key: string, lazy: LazyDescriptor): LazyInfo {
     aliases: Object.freeze([...toList(lazy.config.alias)]),
     ...present(lazy.config),
   });
+}
+
+export function resolveCommand(entry: LazyInfo): Promise<CommandInfo> {
+  const source = lazySources.get(entry);
+  if (source === undefined)
+    return Promise.reject(
+      new TypeError("resolveCommand() expects lazy info from inspect()"),
+    );
+  const cached = resolved.get(entry);
+  if (cached !== undefined) return cached;
+  const pending = loadDescriptor(source.descriptor).then((command) => {
+    const descriptor = (command as unknown as Record<symbol, unknown>)[
+      commandTag
+    ] as CommandDescriptor;
+    const loaded = describe(descriptor, entry.key, source.parser);
+    const config = source.descriptor.config;
+    return Object.freeze({
+      ...loaded,
+      name: entry.name,
+      aliases: entry.aliases,
+      description: entry.description ?? loaded.description,
+      hidden: config.hidden ?? loaded.hidden,
+      deprecated: entry.deprecated ?? loaded.deprecated,
+      group: entry.group ?? loaded.group,
+      extensions: Object.freeze({ ...loaded.extensions, ...entry.extensions }),
+    });
+  });
+  resolved.set(entry, pending);
+  pending.catch(() => resolved.delete(entry));
+  return pending;
 }

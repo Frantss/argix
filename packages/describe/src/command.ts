@@ -11,7 +11,6 @@ import {
 } from "./symbols.js";
 import type {
   AnyCommand,
-  AnyLazy,
   Check,
   Command,
   Lazy,
@@ -466,7 +465,12 @@ type ResolvedCommand<L extends () => PromiseLike<unknown>> =
 export function load<C extends AnyCommand>(
   entry: Lazy<C, LazyConfig>,
 ): Promise<C> {
-  const descriptor = (entry as AnyLazy)[lazyTag] as LazyDescriptor;
+  return loadDescriptor(entry[lazyTag] as LazyDescriptor) as Promise<C>;
+}
+
+export function loadDescriptor(
+  descriptor: LazyDescriptor,
+): Promise<AnyCommand> {
   descriptor.pending ??= Promise.resolve(descriptor.loader()).then((module) => {
     const candidate =
       isRecord(module) && commandTag in module
@@ -487,5 +491,5 @@ export function load<C extends AnyCommand>(
   descriptor.pending.catch(() => {
     descriptor.pending = undefined;
   });
-  return descriptor.pending as Promise<C>;
+  return descriptor.pending;
 }

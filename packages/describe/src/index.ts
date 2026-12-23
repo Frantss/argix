@@ -9,7 +9,7 @@ export type {
   OptionLikeInfo,
   RestInfo,
 } from "./inspect.js";
-export { inspect } from "./inspect.js";
+export { inspect, resolveCommand } from "./inspect.js";
 export type { Issue } from "./issue.js";
 export { DefinitionError } from "./issue.js";
 export {
