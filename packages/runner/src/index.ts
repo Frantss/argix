@@ -72,7 +72,14 @@ export async function run<C extends AnyCommand>(
       const request = await parseRequest(cli, argv, { env, config });
       if (signal.aborted) return 130;
       if (request.kind === "help") {
-        term.line(await help(cli, request.path, term.theme));
+        term.line(
+          await help(
+            cli,
+            request.path,
+            term.theme,
+            term.runtime.stdout.columns || 80,
+          ),
+        );
         return 0;
       }
       if (request.kind === "version") {

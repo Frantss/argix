@@ -175,3 +175,25 @@ describe("diagnostic", () => {
     ).toBe("bad");
   });
 });
+
+test("narrow terminals wrap descriptions under switches without losing metadata", async () => {
+  const compact = command({
+    ...meta({
+      name: "demo",
+      description: "Work with files in the current project.",
+    }),
+    output: option(str, {
+      description: "Directory for the generated files",
+      env: "OUT_DIR",
+    }),
+    debug: flag(),
+  });
+  const value = await help(compact, [], undefined, 32);
+  const lines = render(value).split("\n");
+  expect(
+    lines.every((line) => line.length <= 32 && line === line.trimEnd()),
+  ).toBe(true);
+  expect(lines.join(" ")).toContain("[env: OUT_DIR]");
+  expect(lines).toContain("      --output <OUTPUT>");
+  expect(lines).toContain("  -h, --help");
+});

@@ -17,6 +17,8 @@ import {
   type Theme,
   table,
   text,
+  width,
+  wrap,
 } from "@argix/terminal";
 
 type Row = readonly [Text, Text];
@@ -212,6 +214,7 @@ export async function help(
   cli: AnyCommand,
   path: readonly string[] = [],
   theme: Theme = defaultTheme,
+  columns = 80,
 ): Promise<Text> {
   const chain = await locate(cli, path);
   const root = chain[0] as CommandInfo;
@@ -333,13 +336,16 @@ export async function help(
 
   const heading = (value: string) => bold(text(value));
   const blocks: Text[] = [];
+  const available = Math.max(1, columns - 2);
+  const fit = (value: Text, limit = columns) =>
+    width(value) > limit ? wrap(value, limit) : value;
 
   const titleParts: Text[] = [bold(text(title))];
   if (path.length === 0 && info.version !== undefined)
     titleParts.push(theme.muted(text(info.version)));
   const head: Text[] = [joined(titleParts, " ")];
   if (info.description !== undefined && info.description !== "")
-    head.push(text(info.description));
+    head.push(fit(info.description));
   if (info.deprecated !== undefined)
     head.push(
       theme.warning(
@@ -350,7 +356,9 @@ export async function help(
     );
   blocks.push(lines(head));
 
-  blocks.push(lines([heading("Usage"), indent(text(usageParts.join(" ")), 2)]));
+  blocks.push(
+    lines([heading("Usage"), indent(fit(usageParts.join(" "), available), 2)]),
+  );
 
   const grouped = new Map<string, Entry[]>();
   for (const name of sections) grouped.set(name, []);
@@ -362,9 +370,20 @@ export async function help(
   }
   for (const [name, list] of grouped) {
     if (list.length === 0) continue;
-    blocks.push(
-      lines([heading(name), indent(table(list.map((e) => [...e.row])), 2)]),
-    );
+    const rows = list.map(({ row }) => (width(row[1]) ? row : [row[0]]));
+    const aligned = table(rows);
+    const body =
+      width(aligned) <= available
+        ? aligned
+        : lines(
+            rows.flatMap(([label, description]) => {
+              const parts = [fit(label, available)];
+              if (description)
+                parts.push(indent(fit(description, available - 2)));
+              return parts;
+            }),
+          );
+    blocks.push(lines([heading(name), indent(body)]));
   }
 
   if (info.examples.length > 0)
