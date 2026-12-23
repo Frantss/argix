@@ -387,7 +387,7 @@ function checkOutputKeys(
         ),
       );
   }
-  if (children.length > 0 && (inherited.has("command") || own.has("command"))) {
+  if (children.length > 0 && own.has("command")) {
     const commandPath = [...path, "command"];
     if (
       !issues.some(
