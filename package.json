@@ -4,6 +4,7 @@
   "type": "module",
   "packageManager": "pnpm@12.15.0",
   "scripts": {
+    "prepare": "node scripts/install-hooks.mjs",
     "build": "vp run -r build",
     "test": "pnpm run build && vp test run",
     "test:consumer": "pnpm run build && tsc --target ES2022 --module NodeNext --moduleResolution NodeNext --strict --declaration --emitDeclarationOnly --skipLibCheck false --typeRoots ./dist/consumer/empty-types --outDir ./dist/consumer tests/consumer/cli.ts && node tests/consumer/cli.ts",
@@ -25,6 +26,7 @@
     "docs:build": "pnpm run build && pnpm --filter argix-site run docs:build"
   },
   "devDependencies": {
+    "lefthook": "2.3.3",
     "@argix/describe": "workspace:*",
     "@argix/parse": "workspace:*",
     "@argix/runner": "workspace:*",

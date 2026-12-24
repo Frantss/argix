@@ -4,6 +4,7 @@ packages:
   - site
 
 allowBuilds:
+  lefthook: false
   deno: false
 
 catalog:

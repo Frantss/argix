@@ -18,6 +18,8 @@ export default defineWorkflow("ci", {
         package: "site",
         inputs: [
           ...shared,
+          "lefthook.yml",
+          "scripts/install-hooks.mjs",
           "bench/*.ts",
           "bench/package.json",
           "examples/**",

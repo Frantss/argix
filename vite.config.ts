@@ -1,6 +1,9 @@
 import { defineConfig } from "vite-plus";
 
 export default defineConfig({
+  staged: {
+    "*": "vp check --no-error-on-unmatched-pattern",
+  },
   fmt: {
     printWidth: 80,
     sortPackageJson: false,
