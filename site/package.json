@@ -5,9 +5,10 @@
   "scripts": {
     "dev": "vp dev",
     "docs:build": "vp build",
-    "typecheck": "vp build && tsc --noEmit -p tsconfig.json"
+    "typecheck": "vp build && tsrs --noEmit -p tsconfig.json"
   },
   "devDependencies": {
+    "tsrs": "catalog:",
     "@argix/describe": "workspace:*",
     "@argix/parse": "workspace:*",
     "@argix/runner": "workspace:*",

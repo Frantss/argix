@@ -43,12 +43,13 @@
   },
   "scripts": {
     "build": "tsc -p tsconfig.build.json",
-    "typecheck": "tsc --noEmit -p tsconfig.json"
+    "typecheck": "tsrs --noEmit -p tsconfig.json"
   },
   "dependencies": {
     "@standard-schema/spec": "^1.0.0"
   },
   "devDependencies": {
+    "tsrs": "catalog:",
     "@types/node": "^26"
   }
 }

@@ -74,6 +74,6 @@ Try [the release manager](http://localhost:3077/play/). Run `rel notes` to choos
 
 Open [the flag reference](http://localhost:3077/docs/describe/flag/) and choose Run example to try `greet --shout`. Enter `greet` to compare the output. Escape returns to the topic. Switch examples with ← and → or select a command name above the code. Each has its own URL and draft. Edit the base examples in `site/examples.ts`, additional commands in `site/recipes.ts` and topic groups in `site/docs.ts`.
 
-The site uses TanStack Start, Solid 2 and Tailwind CSS. Run `pnpm run docs:build` to generate the route tree and prerender the site, then `pnpm run docs:types` to typecheck it. Serve `site/dist/client/` at the web root with directory indexes enabled.
+The site uses TanStack Start, Solid 2 and Tailwind CSS. Run `pnpm run docs:build` to prerender the site or `pnpm run check:types` to build and type-check the site and all four packages. Serve `site/dist/client/` at the web root with directory indexes enabled.
 
 [Examples](examples)
