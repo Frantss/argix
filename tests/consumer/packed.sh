@@ -9,7 +9,27 @@ cp tests/consumer/cli.ts "$dir/cli.mts"
 cp tests/consumer/app.mts "$dir/app.mts"
 cd "$dir"
 echo '{"name":"argix-consumer","private":true,"type":"module"}' > package.json
-npm install --silent --no-audit --no-fund ./argix-*.tgz
+npm install --ignore-scripts --no-audit --no-fund ./argix-*.tgz
+node --input-type=module <<'JS'
+import assert from "node:assert/strict";
+import { readdirSync, readFileSync } from "node:fs";
+
+for (const name of ["describe", "parse", "terminal", "runner"]) {
+  const base = `node_modules/@argix/${name}`;
+  const pkg = JSON.parse(readFileSync(`${base}/package.json`, "utf8"));
+  assert.equal(pkg.type, "module", pkg.name);
+  for (const file of readdirSync(`${base}/dist`, { recursive: true })) {
+    assert.doesNotMatch(file, /\.(cjs|cts)(\.map)?$/);
+  }
+  for (const [path, entry] of Object.entries(pkg.exports)) {
+    const specifier = path === "." ? pkg.name : pkg.name + path.slice(1);
+    assert.ok(!("require" in entry), specifier);
+    assert.match(entry.types, /\.d\.ts$/, specifier);
+    readFileSync(`${base}/${entry.types}`);
+    await import(specifier);
+  }
+}
+JS
 "$base/node_modules/.bin/tsc" --strict --module NodeNext --target ES2022 --lib ES2022,DOM --declaration cli.mts app.mts
 node cli.mjs
 deno run --no-config --node-modules-dir=manual cli.mjs
