@@ -3,6 +3,9 @@ packages:
   - bench
   - site
 
+allowBuilds:
+  deno: false
+
 catalog:
   tsrs: 7.1.0
   vite: npm:@voidzero-dev/vite-plus-core@8.4.4001
