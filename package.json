@@ -15,7 +15,7 @@
     "fix:all": "pnpm run fix:rules && pnpm run fix:format",
     "fix:format": "vp fmt --write",
     "fix:rules": "vp lint --fix",
-    "verify": "pnpm run check && pnpm run test",
+    "verify": "pnpm run check && pnpm run test && pnpm run test:consumer && pnpm run test:packed",
     "bench": "pnpm run build && node bench/benchmark.ts",
     "bench:bundle": "pnpm run build && node bench/compare-bundle.ts",
     "bench:perf": "pnpm run build && node bench/compare-perf.ts",
