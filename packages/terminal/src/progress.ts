@@ -6,7 +6,36 @@ export interface TaskOptions<T> {
   readonly duration?: boolean;
 }
 
-export function activities(host: PromptHost, motion: boolean) {
+export function activities(
+  host: PromptHost,
+  motion: boolean,
+): {
+  spinner: (label: Text) => {
+    update(next: Text): void;
+    stop: () => void;
+    success(message?: Text): void;
+    error(message?: Text): void;
+    readonly visible: boolean;
+  };
+  progress: (
+    label: Text,
+    {
+      total,
+    }: {
+      total: number;
+    },
+  ) => {
+    update: (value: number) => void;
+    finish: (message?: Text) => void;
+    stop: () => void;
+  };
+  task: <T>(
+    label: Text,
+    operation: () => Promise<T> | T,
+    options?: TaskOptions<T>,
+  ) => Promise<T>;
+  clear: () => void | undefined;
+} {
   let stop: (() => void) | undefined;
   function spinner(label: Text) {
     stop?.();

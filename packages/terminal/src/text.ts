@@ -102,18 +102,18 @@ const style =
   (value) =>
     new StyledText(code, [value]);
 
-export const bold = style("1");
-export const dim = style("2");
-export const italic = style("3");
-export const underline = style("4");
-export const red = style("31");
-export const green = style("32");
-export const yellow = style("33");
-export const blue = style("34");
-export const magenta = style("35");
-export const cyan = style("36");
-export const white = style("37");
-export const gray = style("90");
+export const bold: Style = style("1");
+export const dim: Style = style("2");
+export const italic: Style = style("3");
+export const underline: Style = style("4");
+export const red: Style = style("31");
+export const green: Style = style("32");
+export const yellow: Style = style("33");
+export const blue: Style = style("34");
+export const magenta: Style = style("35");
+export const cyan: Style = style("36");
+export const white: Style = style("37");
+export const gray: Style = style("90");
 
 export function text(
   strings: TemplateStringsArray,

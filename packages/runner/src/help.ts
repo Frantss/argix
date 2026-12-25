@@ -604,7 +604,10 @@ export function help(
   }
 }
 
-export function version(cli: AnyCommand, value = inspect(cli).version): Text {
+export function version(
+  cli: AnyCommand,
+  value: string | undefined = inspect(cli).version,
+): Text {
   const info = inspect(cli);
   const name = info.name ?? "cli";
   return text(value === undefined ? name : `${name} ${value}`);
