@@ -18,6 +18,8 @@ for (const name of ["describe", "parse", "terminal", "runner"]) {
   const base = `node_modules/@argix/${name}`;
   const pkg = JSON.parse(readFileSync(`${base}/package.json`, "utf8"));
   assert.equal(pkg.type, "module", pkg.name);
+  assert.equal(pkg.license, "MIT", pkg.name);
+  assert.match(readFileSync(`${base}/LICENSE`, "utf8"), /MIT License/);
   for (const file of readdirSync(`${base}/dist`, { recursive: true })) {
     assert.doesNotMatch(file, /\.(cjs|cts)(\.map)?$/);
   }

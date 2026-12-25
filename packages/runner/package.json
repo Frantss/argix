@@ -1,5 +1,6 @@
 {
   "name": "@argix/runner",
+  "license": "MIT",
   "version": "0.1.0",
   "private": false,
   "repository": {

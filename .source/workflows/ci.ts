@@ -48,7 +48,7 @@ export default defineWorkflow("ci", {
       run: "pnpm run test:packed",
       cache: {
         package: "packages/runner",
-        inputs: [...shared, "tests/consumer/**"],
+        inputs: [...shared, "LICENSE", "tests/consumer/**"],
       },
     },
   ],
