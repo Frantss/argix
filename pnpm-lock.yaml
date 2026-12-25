@@ -164,6 +164,15 @@ settings:
 
 catalogs:
   default:
+    '@solidjs/vite-plugin':
+      specifier: 3.0.1
+      version: 3.0.1
+    '@solidjs/web':
+      specifier: 2.0.6
+      version: 2.0.6
+    solid-js:
+      specifier: 2.0.6
+      version: 2.0.6
     tsrs:
       specifier: 7.1.0
       version: 7.1.0
@@ -338,10 +347,10 @@ importers:
         specifier: ^1.2.5
         version: 1.2.5
       '@solidjs/vite-plugin':
-        specifier: 3.0.1
+        specifier: 'catalog:'
         version: 3.0.1(@babel/core@7.29.21)(@solidjs/web@2.0.6(solid-js@2.0.6))(@voidzero-dev/vite-plus-core@8.4.4001(@types/node@26.6.12)(jiti@2.7.0)(typescript@5.9.3))(solid-js@2.0.6)
       '@solidjs/web':
-        specifier: 2.0.6
+        specifier: 'catalog:'
         version: 2.0.6(solid-js@2.0.6)
       '@tailwindcss/vite':
         specifier: 4.3.5
@@ -359,7 +368,7 @@ importers:
         specifier: ^8.19.2
         version: 8.19.2
       solid-js:
-        specifier: 2.0.6
+        specifier: 'catalog:'
         version: 2.0.6
       tailwindcss:
         specifier: 4.3.5
