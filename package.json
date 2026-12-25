@@ -13,7 +13,7 @@
     "check": "pnpm run check:format && pnpm run check:types && pnpm run check:rules",
     "check:format": "vp fmt --check",
     "check:jsr": "node scripts/check-jsr.mjs",
-    "check:rules": "vp lint",
+    "check:rules": "vp lint --deny-warnings",
     "check:types": "pnpm run build && vp run -r typecheck",
     "fix:all": "pnpm run fix:rules && pnpm run fix:format",
     "fix:format": "vp fmt --write",
