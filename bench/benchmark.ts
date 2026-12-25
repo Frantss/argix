@@ -248,7 +248,7 @@ interface BenchResult {
 
 async function bench(
   name: string,
-  fn: () => unknown | Promise<unknown>,
+  fn: () => unknown,
   minMs = 400,
 ): Promise<BenchResult> {
   // Warmup

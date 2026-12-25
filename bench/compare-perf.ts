@@ -70,7 +70,7 @@ interface BenchRow {
 async function bench(
   suite: string,
   lib: string,
-  fn: () => unknown | Promise<unknown>,
+  fn: () => unknown,
   verify: (result: unknown) => void,
   note?: string,
   minMs = 350,
