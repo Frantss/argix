@@ -62,11 +62,9 @@ export async function resolveValues(
   inputs: ReadonlyMap<string, unknown>,
   options: ParseOptions,
 ): Promise<ResolvedValues> {
-  const cliValues: unknown[] = new Array(members.length);
-  for (let i = 0; i < members.length; i++) {
-    const key = (members[i] as Binding).key;
-    cliValues[i] = inputs.has(key) ? inputs.get(key) : UNSET;
-  }
+  const cliValues = members.map(({ key }) =>
+    inputs.has(key) ? inputs.get(key) : UNSET,
+  );
   return resolveValuesArray(members, cliValues, options);
 }
 

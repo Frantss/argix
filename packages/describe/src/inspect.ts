@@ -12,7 +12,6 @@ import type {
   HelpConfig,
   MemberDescriptor,
   ParserPolicy,
-  VersionConfig,
 } from "./types.js";
 
 interface Presentation {

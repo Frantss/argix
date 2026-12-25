@@ -25,6 +25,8 @@ test("Standard Schema adapter accepts argv and returns the inferred command", as
   });
   const invalid = await standard.validate(["serve", "--port", "bad"]);
   expect(invalid.issues?.[0]?.path).toEqual(["port"]);
-  for (const value of [null, "serve", [1], new Array(1)])
+  const sparse: string[] = [];
+  sparse.length = 1;
+  for (const value of [null, "serve", [1], sparse])
     expect((await standard.validate(value)).issues).toHaveLength(1);
 });

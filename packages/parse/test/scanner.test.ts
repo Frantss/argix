@@ -53,16 +53,17 @@ test("scanner agrees with the TLA+ model for every token and lookahead pair", as
     const label = JSON.stringify(args);
     if (token.kind === "options") {
       expect(token.items.length, label).toBe(1);
-      expect(token.items[0].option.key, label).toBe(String(kind));
+      expect<unknown>(token.items[0].option.key, label).toBe(kind);
       expect<unknown>(token.items[0].value, label).toBe(value);
       expect(token.consumed, label).toBe(Number(consumed));
       expect(token.items[0].spelling, label).toBe(args[0].split("=")[0]);
     } else {
-      expect(
+      expect<unknown>(
         token.kind === "error" ? token.issue.code : token.kind,
         label,
-      ).toBe(String(kind));
-      if (token.kind === "word") expect(token.value, label).toBe(String(value));
+      ).toBe(kind);
+      if (token.kind === "word")
+        expect<unknown>(token.value, label).toBe(value);
     }
   }
 });

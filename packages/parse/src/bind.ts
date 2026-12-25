@@ -650,7 +650,10 @@ export function bind(
 ): BindResult | Promise<BindResult> {
   const issues: Issue[] = [];
   const compiled = getRootCompiled(root);
-  const cliValues: unknown[] = new Array(compiled.members.length).fill(UNSET);
+  const cliValues: unknown[] = Array.from(
+    { length: compiled.members.length },
+    () => UNSET,
+  );
 
   if (compiled.scope.commands.length === 0) {
     return finishLeaf(compiled, argv, 0, cliValues, issues, requests, []);
