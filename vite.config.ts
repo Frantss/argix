@@ -2,7 +2,7 @@ import { defineConfig } from "vite-plus";
 
 export default defineConfig({
   staged: {
-    "*": "vp check --no-error-on-unmatched-pattern",
+    "*": "vp check --no-error-on-unmatched-pattern --deny-warnings",
   },
   fmt: {
     printWidth: 80,
