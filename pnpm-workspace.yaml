@@ -12,6 +12,7 @@ catalog:
   "@solidjs/web": 2.0.6
   solid-js: 2.0.6
   tsrs: 7.1.0
+  typescript: 5.9.3
   vite-plus: 1.11.1
   vite: npm:@voidzero-dev/vite-plus-core@8.4.4001
 

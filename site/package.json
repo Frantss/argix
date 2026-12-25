@@ -30,7 +30,7 @@
     "solid-js": "catalog:",
     "tailwindcss": "4.3.5",
     "tla-ts": "0.0.24",
-    "typescript": "^5.9.3",
+    "typescript": "catalog:",
     "valibot": "^1.2.0",
     "vite": "catalog:",
     "vite-plus": "catalog:"

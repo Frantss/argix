@@ -35,7 +35,7 @@
     "@argix/terminal": "workspace:*",
     "deno": "2.9.10",
     "tla-ts": "0.0.24",
-    "typescript": "^5.9.3",
+    "typescript": "catalog:",
     "valibot": "^1.2.0",
     "@types/node": "^26",
     "vite-plus": "catalog:"
