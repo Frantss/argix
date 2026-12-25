@@ -6,7 +6,11 @@ export default defineWorkflow("ci", {
   on: [pullRequest({ branches: ["main"] }), push({ branches: ["main"] })],
 }).job("verify", {
   size: "small",
-  egress: ["registry.npmjs.org"],
+  egress: [
+    "registry.npmjs.org",
+    "github.com",
+    "release-assets.githubusercontent.com",
+  ],
   steps: [
     setup.node(),
     setup.pnpm(),
@@ -20,6 +24,7 @@ export default defineWorkflow("ci", {
           ...shared,
           "lefthook.yml",
           "scripts/install-hooks.mjs",
+          "scripts/check-jsr.mjs",
           "bench/*.ts",
           "bench/package.json",
           "examples/**",
@@ -41,6 +46,23 @@ export default defineWorkflow("ci", {
       cache: {
         package: "packages/runner",
         inputs: [...shared, "tests/consumer/cli.ts"],
+      },
+    },
+    {
+      name: "JSR packages and consumers",
+      run: "pnpm run check:jsr",
+      cache: {
+        inputs: [
+          ...shared,
+          "package.json",
+          "pnpm-lock.yaml",
+          "pnpm-workspace.yaml",
+          "packages/*/package.json",
+          "packages/*/src/**",
+          "scripts/check-jsr.mjs",
+          "LICENSE",
+          "tests/consumer/**",
+        ],
       },
     },
     {
