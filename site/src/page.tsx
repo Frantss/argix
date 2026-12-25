@@ -87,8 +87,12 @@ export function Page(props: { id: string }) {
   function go(id: string) {
     const path = paths.get(id);
     if (path)
-      router.navigate({ to: "/$/", params: { _splat: path }, replace: true });
-    else router.navigate({ to: "/", replace: true });
+      void router.navigate({
+        to: "/$/",
+        params: { _splat: path },
+        replace: true,
+      });
+    else void router.navigate({ to: "/", replace: true });
   }
   function back() {
     if (mode() !== "read") closeSession?.();
@@ -144,7 +148,7 @@ export function Page(props: { id: string }) {
     if (!item) reveal();
     let cleanup: (() => void) | undefined;
     if (item)
-      import("../playground").then(({ mount }) => {
+      void import("../playground").then(({ mount }) => {
         if (signal.aborted) return;
         const session = mount(
           item,
@@ -153,7 +157,7 @@ export function Page(props: { id: string }) {
         );
         reveal();
         closeSession = session.back;
-        cleanup = session.destroy;
+        cleanup = () => session.destroy();
       });
     const rows = () =>
       Array.from(
@@ -199,7 +203,7 @@ export function Page(props: { id: string }) {
           e.preventDefault();
           if (page === "docs") document.getElementById("search")?.focus();
           else
-            router.navigate({
+            void router.navigate({
               to: "/$/",
               params: { _splat: "docs" },
               hash: "search",

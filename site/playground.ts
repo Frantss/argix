@@ -355,7 +355,7 @@ export function mount(
     cursor = 0;
     for (const cmd of item.commands)
       button(get("presets"), cmd, () => run(cmd));
-    run(first || item.commands[0]);
+    void run(first || item.commands[0]);
     first = null;
   }
   async function run(value: string) {
@@ -437,7 +437,7 @@ export function mount(
   }
   get("terminal").onsubmit = (e) => {
     e.preventDefault();
-    run(input.value);
+    void run(input.value);
   };
   const suggestions = get("suggestions");
   let choices: string[] = [],

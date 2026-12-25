@@ -22,7 +22,7 @@ export const recipes = {
       "link api",
     ],
     expression: `\`https://\${data.host}/\${data.path}\``,
-    output: (d) => `https://${d.host}/${d.path}`,
+    output: (d) => `https://${String(d.host)}/${String(d.path)}`,
   },
   checksum: {
     hint: "Choose a digest algorithm and file path. The preview prints a checksum command without reading the file.",
@@ -34,7 +34,7 @@ export const recipes = {
       "checksum app.zip -a",
     ],
     expression: `\`openssl dgst -\${data.algorithm} \${data.file}\``,
-    output: (d) => `openssl dgst -${d.algorithm} ${d.file}`,
+    output: (d) => `openssl dgst -${String(d.algorithm)} ${String(d.file)}`,
   },
   tags: {
     hint: "Combine repeated --tag values into a release label. The order of the flags sets the order of the labels.",
@@ -76,7 +76,9 @@ export const recipes = {
     ],
     expression: `data.command === "add" ? \`- [ ] \${data.title}\` : \`- [x] #\${data.id}\``,
     output: (d) =>
-      d.command === "add" ? `- [ ] ${d.title}` : `- [x] #${d.id}`,
+      d.command === "add"
+        ? `- [ ] ${String(d.title)}`
+        : `- [x] #${String(d.id)}`,
   },
   cache: {
     hint: "Inspect a cache key or preview a cleanup. The --all flag belongs to clear, so it only affects that subcommand.",
@@ -91,7 +93,7 @@ export const recipes = {
     expression: `data.command === "get" ? \`GET \${data.key}\` : data.all ? "CLEAR *" : "CLEAR expired"`,
     output: (d) =>
       d.command === "get"
-        ? `GET ${d.key}`
+        ? `GET ${String(d.key)}`
         : d.all
           ? "CLEAR *"
           : "CLEAR expired",
@@ -103,7 +105,7 @@ export const recipes = {
     commands: ['branch 42 "Fix login"', 'branch 10 "Add search"', "branch 42"],
     expression: `\`\${data.ticket}-\${data.summary.toLowerCase().replace(/\\s+/g, "-")}\``,
     output: (d) =>
-      `${d.ticket}-${String(d.summary).toLowerCase().replace(/\s+/g, "-")}`,
+      `${String(d.ticket)}-${String(d.summary).toLowerCase().replace(/\s+/g, "-")}`,
   },
   banner: {
     hint: "Format a notice for a release log. Set UPPER=yes or use --no-upper to keep the original text.",

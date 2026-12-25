@@ -56,7 +56,7 @@ export async function invoke(
     },
     { colors: false, motion: false },
   );
-  const select = term.select;
+  const select = term.select.bind(term);
   term.select = async (message, config) => {
     if (typeof config.options === "function")
       throw Error("This playground requires a fixed list of choices.");
