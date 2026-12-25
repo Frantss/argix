@@ -183,7 +183,7 @@ async function interact<T>(
             ),
       );
     else if (!choice || searchable) {
-      const value = secret ? bullet.repeat([...query].length) : query;
+      const value = secret ? bullet.repeat(Array.from(query).length) : query;
       lines.push(
         text(
           accent(`${pointer} `),
@@ -453,7 +453,7 @@ async function interact<T>(
         if (key === "\x7f" || key === "\b")
           query = Array.from(query).slice(0, -1).join("");
         else if (enter && config.multiline) query += "\n";
-        else if ([...key].length === 1 && key >= " ") query += key;
+        else if (Array.from(key).length === 1 && key >= " ") query += key;
         else continue;
         search();
       }

@@ -62,7 +62,7 @@ test("noninteractive input never reads keys or exposes passwords", async () => {
     reason: "unavailable",
   });
   expect(term.stderr.text).toBe("");
-  const tty = terminal({ keys: [..."secret", "\r"] });
+  const tty = terminal({ keys: Array.from("secret\r") });
   expect(await tty.password("Token")).toEqual({
     success: true,
     data: "secret",

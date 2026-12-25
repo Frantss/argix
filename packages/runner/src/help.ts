@@ -33,30 +33,15 @@ interface Entry {
 const sections = ["Commands", "Arguments", "Options", "Global options"];
 
 function lines(values: readonly Text[]): Text {
-  const len = values.length;
-  if (len === 0) return "";
-  if (len === 1) return values[0] as Text;
-  const out: Text[] = new Array(len * 2 - 1);
-  out[0] = values[0] as Text;
-  let idx = 1;
-  for (let i = 1; i < len; i++) {
-    out[idx++] = "\n";
-    out[idx++] = values[i] as Text;
-  }
-  return text(...out);
+  return joined(values, "\n");
 }
 
 function joined(values: readonly Text[], separator: string): Text {
   const len = values.length;
   if (len === 0) return "";
   if (len === 1) return values[0] as Text;
-  const out: Text[] = new Array(len * 2 - 1);
-  out[0] = values[0] as Text;
-  let idx = 1;
-  for (let i = 1; i < len; i++) {
-    out[idx++] = separator;
-    out[idx++] = values[i] as Text;
-  }
+  const out: Text[] = [values[0] as Text];
+  for (let i = 1; i < len; i++) out.push(separator, values[i] as Text);
   return text(...out);
 }
 
@@ -560,7 +545,7 @@ function renderHelp(
   }
   for (const [name, list] of grouped) {
     if (list.length === 0) continue;
-    const rows: (readonly Text[])[] = new Array(list.length);
+    const rows: (readonly Text[])[] = [];
     for (let i = 0; i < list.length; i++) {
       const row = (list[i] as Entry).row;
       rows[i] = width(row[1]) > 0 ? row : [row[0]];

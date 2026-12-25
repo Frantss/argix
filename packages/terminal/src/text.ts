@@ -126,19 +126,18 @@ export function text(...args: unknown[]): StyledText {
     const strings = first as readonly string[];
     const sLen = strings.length;
     const vLen = args.length - 1;
-    const children: Text[] = new Array(sLen + vLen);
-    let idx = 0;
+    const children: Text[] = [];
     for (let i = 0; i < sLen; i++) {
-      children[idx++] = strings[i] as string;
+      children.push(strings[i] as string);
       if (i < vLen) {
         const v = args[i + 1] as Text | number;
-        children[idx++] = typeof v === "number" ? String(v) : v;
+        children.push(typeof v === "number" ? String(v) : v);
       }
     }
     return new StyledText("", children);
   }
   const len = args.length;
-  const children: Text[] = new Array(len);
+  const children: Text[] = [];
   for (let i = 0; i < len; i++) {
     const v = args[i] as Text | number;
     children[i] = typeof v === "number" ? String(v) : v;
@@ -269,12 +268,10 @@ function joinTextLines(lines: readonly Text[]): Text {
   const len = lines.length;
   if (len === 0) return "";
   if (len === 1) return lines[0] as Text;
-  const out: Text[] = new Array(len * 2 - 1);
-  out[0] = lines[0] as Text;
-  let idx = 1;
+  const out: Text[] = [];
+  out.push(lines[0] as Text);
   for (let i = 1; i < len; i++) {
-    out[idx++] = "\n";
-    out[idx++] = lines[i] as Text;
+    out.push("\n", lines[i] as Text);
   }
   return new StyledText("", out);
 }
@@ -381,7 +378,7 @@ export function truncate(value: Text, columns: number, marker = "…"): Text {
   }
   const markerW = singleLineStringWidth(marker);
   const lines = splitToLineRuns(value);
-  const outLines: Text[] = new Array(lines.length);
+  const outLines: Text[] = [];
   for (let i = 0; i < lines.length; i++) {
     const line = lines[i] as Run[];
     if (runsWidth(line) <= limit) {
@@ -577,7 +574,7 @@ export function indent(value: Text, spaces = 2): Text {
       : new StyledText("", [pad, value]);
   }
   const lines = splitToLineRuns(value);
-  const outLines: Text[] = new Array(lines.length);
+  const outLines: Text[] = [];
   for (let i = 0; i < lines.length; i++) {
     const line = lines[i] as Run[];
     outLines[i] =
@@ -610,11 +607,11 @@ export function list(items: readonly Text[]): Text {
 export function table(rows: readonly (readonly Text[])[]): Text {
   const rowCount = rows.length;
   if (rowCount === 0) return "";
-  const cellWidths: number[][] = new Array(rowCount);
+  const cellWidths: number[][] = [];
   const colWidths: number[] = [];
   for (let r = 0; r < rowCount; r++) {
     const row = rows[r] as readonly Text[];
-    const rw: number[] = new Array(row.length);
+    const rw: number[] = [];
     for (let c = 0; c < row.length; c++) {
       const w = width(row[c] as Text);
       rw[c] = w;
@@ -640,7 +637,7 @@ export function table(rows: readonly (readonly Text[])[]): Text {
 
 export function box(value: Text): Text {
   const lines = splitToLineRuns(value);
-  const lineWidths: number[] = new Array(lines.length);
+  const lineWidths: number[] = [];
   let inner = 0;
   for (let i = 0; i < lines.length; i++) {
     const w = runsWidth(lines[i] as Run[]);
