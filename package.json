@@ -25,7 +25,10 @@
     "bench:compare": "pnpm run build && node bench/compare-bundle.ts && node bench/compare-perf.ts",
     "bench:graph": "pnpm run build && node bench/compare-graph.ts",
     "docs:dev": "pnpm run build && pnpm --filter argix-site run dev",
-    "docs:build": "pnpm run build && pnpm --filter argix-site run docs:build"
+    "docs:build": "pnpm run build && pnpm --filter argix-site run docs:build",
+    "version:add": "changeset add",
+    "version:status": "changeset status",
+    "version:bump": "changeset version && pnpm install --lockfile-only --ignore-scripts && vp fmt --write packages/*/package.json packages/*/CHANGELOG.md"
   },
   "devDependencies": {
     "lefthook": "catalog:",
@@ -38,6 +41,7 @@
     "typescript": "catalog:",
     "valibot": "^1.2.0",
     "@types/node": "^26",
-    "vite-plus": "catalog:"
+    "vite-plus": "catalog:",
+    "@changesets/cli": "catalog:"
   }
 }

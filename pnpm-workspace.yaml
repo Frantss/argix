@@ -8,6 +8,7 @@ allowBuilds:
   deno: false
 
 catalog:
+  "@changesets/cli": 3.0.3
   "@solidjs/vite-plugin": 3.0.1
   "@solidjs/web": 2.0.6
   deno: 2.9.10
