@@ -305,10 +305,12 @@ export async function safeParse<C extends AnyCommand>(
   }
 }
 
+export type CommandSchema<T> = StandardSchemaV1<readonly string[], T>;
+
 export function schema<C extends AnyCommand>(
   cli: C,
   options: ParseOptions = EMPTY_OPTIONS,
-): StandardSchemaV1<readonly string[], InferOutput<C>> {
+): CommandSchema<InferOutput<C>> {
   return {
     "~standard": {
       version: 1,

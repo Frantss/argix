@@ -2,7 +2,7 @@ import { expect, expectTypeOf, test } from "vite-plus/test";
 import { command, type InferOutput, option } from "@argix/describe";
 import type { StandardSchemaV1 } from "@standard-schema/spec";
 import * as v from "valibot";
-import { schema } from "../src/index.js";
+import { type CommandSchema, schema } from "../src/index.js";
 
 test("Standard Schema adapter accepts argv and returns the inferred command", async () => {
   const cli = command({
@@ -11,6 +11,7 @@ test("Standard Schema adapter accepts argv and returns the inferred command", as
     }),
   });
   const spec = schema(cli, { env: { PORT: "9000" } });
+  expectTypeOf(spec).toEqualTypeOf<CommandSchema<InferOutput<typeof cli>>>();
   expectTypeOf<StandardSchemaV1.InferInput<typeof spec>>().toEqualTypeOf<
     readonly string[]
   >();
