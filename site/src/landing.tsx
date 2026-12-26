@@ -188,7 +188,7 @@ function Setup() {
       <p>
         {choice() === "Parse only"
           ? "The parser needs @argix/describe as a peer. Add a Standard Schema library such as Valibot to validate values."
-          : "The runner needs describe, parse and terminal as peers. Choose /node, /bun or /deno for a process, or /memory for tests."}
+          : "The runner needs describe, parse and terminal as peers. Choose /node or /bun for a process, or /memory for tests."}
       </p>
       <Link to="/$/" params={{ _splat: "docs/start" }}>
         Start a project →

@@ -35,7 +35,6 @@ for (const name of ["describe", "parse", "terminal", "runner"]) {
 JS
 "$base/node_modules/.bin/tsc" --strict --module NodeNext --target ES2022 --lib ES2022,DOM --declaration cli.mts app.mts
 node cli.mjs
-deno run --no-config --node-modules-dir=manual cli.mjs
 
 check_output() {
   "$@" app.mjs --print >out 2>err
@@ -57,4 +56,3 @@ check_output() {
   grep -q 'Unexpected argument' err
 }
 check_output node
-check_output deno run --no-config --node-modules-dir=manual

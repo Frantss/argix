@@ -78,7 +78,7 @@ try {
   run("publish", "--dry-run", "--no-lock");
   for (const file of ["cli.ts", "app.mts"]) {
     copyFileSync(`tests/consumer/${file}`, join(root, file));
-    run("run", "--check", "--no-lock", file, "--print");
+    run("check", "--no-lock", file);
   }
 } finally {
   rmSync(root, { recursive: true, force: true });

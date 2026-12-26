@@ -46,7 +46,7 @@ export function main(term: Terminal) {
 }
 ```
 
-In a Node entry point, import `terminal` from `@argix/terminal/node` and set `process.exitCode = await main(terminal())`. Use the matching `/bun` or `/deno` adapter for other runtimes. For embedded parsing, call `await safeParse(cli, argv)` from `@argix/parse` with the arguments after the executable name, and branch on `result.success`.
+In a Node entry point, import `terminal` from `@argix/terminal/node` and set `process.exitCode = await main(terminal())`. For Bun, import `terminal` from `@argix/terminal/bun`. For embedded parsing, call `await safeParse(cli, argv)` from `@argix/parse` with the arguments after the executable name, and branch on `result.success`.
 
 ## Verify
 

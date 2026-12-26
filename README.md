@@ -4,7 +4,7 @@ A minimal, type-safe CLI toolkit for TypeScript.
 
 Four composable packages. Use what you need, or bring them together to build a complete CLI.
 
-Works with Node.js, Bun and Deno. Supports any [Standard Schema](https://standardschema.dev/) validator.
+Argix runs on Node.js and Bun and accepts any [Standard Schema](https://standardschema.dev/) validator.
 
 ```sh
 npm install @argix/describe @argix/parse @argix/terminal @argix/runner

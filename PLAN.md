@@ -19,11 +19,11 @@ Argix is a pnpm workspace for development (dependencies, linting, formatting and
 3. **Parser — `@argix/parse`**
    - The parser consumes declarations made with the description API. It interprets argv according to the parsing contract, with Standard Schema-compatible value validation and inferred outputs; it does not implement or execute application commands.
    - Keep parsing separate from I/O, process exit, execution and terminal rendering. Expose a documented adapter boundary for Standard Schema; do not make the description package depend on parser execution.
-   - Share `@argix/describe` as a peer dependency. Verify that packed consumers can use `[validate]` and `schema(cli)` across Bun, Node.js and Deno.
+   - Share `@argix/describe` as a peer dependency. Verify that packed consumers can use `[validate]` and `schema(cli)` on Node.js and Bun.
    - Use conformance cases for tokenization, nested commands, defaults, validation, errors and the agreed edge cases.
 
 4. **Terminal and runner**
-   - Keep `@argix/terminal` independent of the parser. Provide formatting, prompts, progress and explicit Bun, Node.js, Deno and memory adapters.
+   - Keep `@argix/terminal` independent of the parser. Provide formatting, prompts and progress. Include adapters for Node.js, Bun and in-memory tests. Keep the existing `/deno` export for compatibility.
    - Use the host terminal's font and background. One accent identifies the active choice, spacing separates help sections, and a connecting line marks explicit groups. Delay progress by 150 ms to keep short operations quiet. Collapse completed prompts to preserve the answers.
    - Let `@argix/runner` render help and diagnostics, call the application's typed handler and set a graceful exit status. Keep results on stdout and feedback on stderr.
    - Share request recognition through `parseRequest`. Treat requiredness and default annotations as presentation hints. Never run a schema to generate help.

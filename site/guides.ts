@@ -136,7 +136,7 @@ export const guides: Record<
   },
   terminal: {
     title: "@argix/terminal",
-    hint: "Use terminal() from /node, /bun, /deno or /memory. line() writes stdout. error(), warn() and select() use stderr. table() and box() compose formatted text.",
+    hint: "Use terminal() from /node, /bun or /memory. line() writes stdout. error(), warn() and select() use stderr. table() and box() compose formatted text.",
     links: ["output", "terminal.select", "testing"],
   },
   runner: {

@@ -53,5 +53,5 @@
     "tsrs": "catalog:",
     "@types/node": "^26"
   },
-  "description": "Render terminal output and prompts with Node, Bun, Deno or in-memory adapters."
+  "description": "Render terminal output and prompts with Node.js, Bun or in-memory adapters."
 }
