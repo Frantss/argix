@@ -5,7 +5,7 @@
   "private": false,
   "repository": {
     "type": "git",
-    "url": "https://source.tanstack.com/@frantss/argix.git",
+    "url": "git+https://source.tanstack.com/@frantss/argix.git",
     "directory": "packages/terminal"
   },
   "homepage": "https://source.tanstack.com/@frantss/argix/tree/main/packages/terminal",
@@ -52,5 +52,6 @@
   "devDependencies": {
     "tsrs": "catalog:",
     "@types/node": "^26"
-  }
+  },
+  "description": "Render terminal output and prompts with Node, Bun, Deno or in-memory adapters."
 }

@@ -5,7 +5,7 @@
   "private": false,
   "repository": {
     "type": "git",
-    "url": "https://source.tanstack.com/@frantss/argix.git",
+    "url": "git+https://source.tanstack.com/@frantss/argix.git",
     "directory": "packages/describe"
   },
   "homepage": "https://source.tanstack.com/@frantss/argix/tree/main/packages/describe",
@@ -35,5 +35,6 @@
   },
   "devDependencies": {
     "tsrs": "catalog:"
-  }
+  },
+  "description": "Define typed commands, options and arguments for a command-line interface."
 }
