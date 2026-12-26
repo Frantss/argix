@@ -1,0 +1,10 @@
+{
+  "versioning": "pride",
+  "versions": "independent",
+  "publish": {
+    "@argix/describe": ["npm"],
+    "@argix/parse": ["npm"],
+    "@argix/runner": ["npm"],
+    "@argix/terminal": ["npm"]
+  }
+}
