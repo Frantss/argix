@@ -10,6 +10,7 @@ cp tests/consumer/app.mts "$dir/app.mts"
 cd "$dir"
 echo '{"name":"argix-consumer","private":true,"type":"module"}' > package.json
 npm install --ignore-scripts --no-audit --no-fund ./argix-*.tgz
+node "$base/scripts/test-bundles.mjs"
 node --input-type=module <<'JS'
 import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
