@@ -14,6 +14,7 @@ export default defineWorkflow("ci", {
   steps: [
     setup.node(),
     setup.pnpm(),
+    { name: "Audit dependencies", run: "pnpm audit && pnpm audit signatures" },
     { name: "Install", run: "pnpm install --frozen-lockfile" },
     {
       name: "Check packages and build site",
@@ -24,6 +25,7 @@ export default defineWorkflow("ci", {
           ...shared,
           "lefthook.yml",
           "scripts/install-hooks.mjs",
+          "scripts/test-bundles.mjs",
           "scripts/check-jsr.mjs",
           "bench/*.ts",
           "bench/package.json",
@@ -70,7 +72,12 @@ export default defineWorkflow("ci", {
       run: "pnpm run test:packed",
       cache: {
         package: "packages/runner",
-        inputs: [...shared, "LICENSE", "tests/consumer/**"],
+        inputs: [
+          ...shared,
+          "LICENSE",
+          "tests/consumer/**",
+          "scripts/test-bundles.mjs",
+        ],
       },
     },
   ],
