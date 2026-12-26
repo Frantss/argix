@@ -34,17 +34,25 @@ export default defineWorkflow("ci", {
           "AGENTS.md",
           "PLAN.md",
           "README.md",
+          ".changeset/**",
+          "oss.json",
+        ],
+        outputs: [
+          "packages/describe/dist",
+          "packages/parse/dist",
+          "packages/terminal/dist",
+          "packages/runner/dist",
         ],
       },
     },
     {
       name: "Package and site tests",
-      run: "pnpm run test",
+      run: "pnpm exec vp test run",
       cache: { package: "site", inputs: shared },
     },
     {
       name: "Workspace consumer",
-      run: "pnpm run test:consumer",
+      run: "pnpm run test:consumer:built",
       cache: {
         package: "packages/runner",
         inputs: [...shared, "tests/consumer/cli.ts"],
@@ -69,7 +77,7 @@ export default defineWorkflow("ci", {
     },
     {
       name: "Packed consumers",
-      run: "pnpm run test:packed",
+      run: "sh tests/consumer/packed.sh",
       cache: {
         package: "packages/runner",
         inputs: [
