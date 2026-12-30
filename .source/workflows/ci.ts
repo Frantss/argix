@@ -8,6 +8,7 @@ export default defineWorkflow("ci", {
   size: "small",
   egress: [
     "registry.npmjs.org",
+    "nodejs.org",
     "github.com",
     "release-assets.githubusercontent.com",
   ],
